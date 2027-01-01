@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Flame,
   CalendarDays,
-  Lock,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import HandleNameModal from "@/components/HandleNameModal";
@@ -34,18 +33,24 @@ export default function PortalHomePage() {
     for (const d of userData?.studyCalendar ?? []) set.add(d);
     for (const d of userData?.socialStats?.studyCalendar ?? []) set.add(d);
     for (const d of userData?.sugakuStats?.studyCalendar ?? []) set.add(d);
+    for (const d of userData?.kokugoStats?.studyCalendar ?? []) set.add(d);
+    for (const d of userData?.rikaStats?.studyCalendar ?? []) set.add(d);
     return set;
   }, [userData]);
 
   const maxStreak = Math.max(
     userData?.streakCount ?? 0,
     userData?.socialStats?.streakCount ?? 0,
-    userData?.sugakuStats?.streakCount ?? 0
+    userData?.sugakuStats?.streakCount ?? 0,
+    userData?.kokugoStats?.streakCount ?? 0,
+    userData?.rikaStats?.streakCount ?? 0
   );
   const totalExp =
     (userData?.exp ?? 0) +
     (userData?.socialStats?.exp ?? 0) +
-    (userData?.sugakuStats?.exp ?? 0);
+    (userData?.sugakuStats?.exp ?? 0) +
+    (userData?.kokugoStats?.exp ?? 0) +
+    (userData?.rikaStats?.exp ?? 0);
   const unifiedLevel = Math.floor(totalExp / 100) + 1;
 
   const needsHandleSetup = !!userData && !userData.handleName;
@@ -280,8 +285,8 @@ export default function PortalHomePage() {
             <h2 className="text-lg font-black text-white">
               学習する教科を選ぼう
             </h2>
-            <span className="text-xs font-bold text-slate-400">
-              3教科が公開中
+            <span className="text-xs font-bold text-emerald-300">
+              主要5教科 すべて公開中！
             </span>
           </div>
 
@@ -400,7 +405,7 @@ export default function PortalHomePage() {
             </div>
 
             {/* Math App Card */}
-            <div className="md:col-span-2 bg-gradient-to-br from-slate-900 via-slate-900 to-violet-950/50 border border-violet-500/40 rounded-3xl p-6 flex flex-col justify-between space-y-5 shadow-xl">
+            <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-violet-950/50 border border-violet-500/40 rounded-3xl p-6 flex flex-col justify-between space-y-5 shadow-xl">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/30">
@@ -420,7 +425,7 @@ export default function PortalHomePage() {
                     Step Sugaku
                   </h3>
                   <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                    小学生の算数〜中学3年の数学まで全16単元をランダム数値で無限生成！数直線・天秤・面積図・グラフの図解と「途中式ステップ演習」、さらに60秒の「計算スピード道場」で実戦力を最短強化します。
+                    小学生の算数〜中学3年の数学まで全16単元をランダム数値で無限生成！数直線・天秤・グラフの図解＆途中式ステップ演習、60秒計算スピード道場で実戦力を強化します。
                   </p>
                 </div>
 
@@ -429,19 +434,13 @@ export default function PortalHomePage() {
                     href="/sugaku/drill"
                     className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-violet-500/15 hover:bg-violet-500/30 text-violet-300 border border-violet-400/30 transition"
                   >
-                    📐 図解＆ステップ演習（16単元）
-                  </a>
-                  <a
-                    href="/sugaku/drill?mode=mix"
-                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/30 transition"
-                  >
-                    🎯 学年別ミックス実戦テスト
+                    📐 図解＆ステップ演習
                   </a>
                   <a
                     href="/sugaku/speed"
                     className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition"
                   >
-                    ⚡ 60秒 計算スピード道場
+                    ⚡ 60秒スピード道場
                   </a>
                 </div>
               </div>
@@ -457,53 +456,112 @@ export default function PortalHomePage() {
                 />
               </a>
             </div>
-          </div>
-        </section>
 
-        {/* Upcoming Subjects */}
-        <section className="space-y-3 pt-2">
-          <h2 className="text-sm font-black text-slate-400 px-1">
-            これから増える教科（順次開発予定）
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[
-              {
-                name: "Step Kokugo（国語）",
-                path: "/kokugo",
-                desc: "漢字・語彙・慣用句・接続詞・古文単語をテンポよく定着",
-                icon: ScrollText,
-                color: "text-rose-400",
-              },
-              {
-                name: "Step Rika（理科）",
-                path: "/rika",
-                desc: "実験・天体・人体を図解と原因→結果で理解",
-                icon: FlaskConical,
-                color: "text-cyan-400",
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.path}
-                  className="bg-slate-900/60 border border-slate-800/90 rounded-2xl p-4 space-y-2 opacity-75"
-                >
-                  <div className="flex items-center justify-between">
-                    <Icon size={18} className={item.color} />
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
-                      <Lock size={10} />
-                      準備中
+            {/* Kokugo App Card */}
+            <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-rose-950/45 border border-rose-500/40 rounded-3xl p-6 flex flex-col justify-between space-y-5 shadow-xl">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30">
+                    <ScrollText size={13} />
+                    国語 / /kokugo
+                  </span>
+                  {userData?.kokugoStats && (
+                    <span className="text-xs font-black text-rose-300 font-mono">
+                      Lv.{userData.kokugoStats.level} ・{" "}
+                      {userData.kokugoStats.completedCount}語定着
                     </span>
-                  </div>
-                  <div className="font-bold text-sm text-slate-200">
-                    {item.name}
-                  </div>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
-                    {item.desc}
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-2xl font-black text-white">
+                    Step Kokugo
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                    難読漢字・同音異義語・慣用句・四字熟語・故事成語・古文単語を例文穴埋め＆使い分け対比で暗記。接続詞・敬語・表現技法の「読解の武器道場」も収録！
                   </p>
                 </div>
-              );
-            })}
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <a
+                    href="/kokugo/study"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/30 transition"
+                  >
+                    📖 漢字・語彙・古文ラボ
+                  </a>
+                  <a
+                    href="/kokugo/dokkai"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition"
+                  >
+                    💬 読解の武器道場
+                  </a>
+                </div>
+              </div>
+
+              <a
+                href="/kokugo"
+                className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-400 hover:from-rose-400 hover:to-amber-300 text-slate-950 font-black text-sm flex items-center justify-between shadow-lg transition group"
+              >
+                <span>Step Kokugo を開く</span>
+                <ChevronRight
+                  size={18}
+                  className="group-hover:translate-x-1 transition-transform"
+                />
+              </a>
+            </div>
+
+            {/* Rika App Card */}
+            <div className="md:col-span-2 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/50 border border-cyan-500/40 rounded-3xl p-6 flex flex-col justify-between space-y-5 shadow-xl">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+                    <FlaskConical size={13} />
+                    理科（生物・化学・物理・地学） / /rika
+                  </span>
+                  {userData?.rikaStats && (
+                    <span className="text-xs font-black text-cyan-300 font-mono">
+                      Lv.{userData.rikaStats.level} ・{" "}
+                      {userData.rikaStats.completedCount}/12単元完了
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-2xl font-black text-white">
+                    Step Rika
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                    生物・化学・物理・地学の全12単元を図解SVGと「実験→結果→なぜ？」の3ステップで理解！中学必須の化学式20選とランダム数値の理科計算公式（オームの法則・密度・圧力・仕事・地震波）道場つき！
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <a
+                    href="/rika/study"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/30 transition"
+                  >
+                    🔬 4分野図解ラボ（12単元）
+                  </a>
+                  <a
+                    href="/rika/formula"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition"
+                  >
+                    ⚗️ 化学式・理科計算道場
+                  </a>
+                </div>
+              </div>
+
+              <a
+                href="/rika"
+                className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 font-black text-sm flex items-center justify-between shadow-lg transition group"
+              >
+                <span>Step Rika を開く</span>
+                <ChevronRight
+                  size={18}
+                  className="group-hover:translate-x-1 transition-transform"
+                />
+              </a>
+            </div>
           </div>
         </section>
       </div>

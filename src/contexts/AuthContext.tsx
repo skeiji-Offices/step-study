@@ -46,6 +46,16 @@ export interface SugakuSummaryStats {
   lastStudyDate: string | null;
 }
 
+export interface SimpleSubjectStats {
+  exp: number;
+  level: number;
+  streakCount: number;
+  completedCount: number;
+  totalCorrect: number;
+  studyCalendar: string[];
+  lastStudyDate: string | null;
+}
+
 export interface PortalUserData {
   uid: string;
   displayName: string;
@@ -61,6 +71,8 @@ export interface PortalUserData {
   weakWordCount: number;
   socialStats: SocialSummaryStats | null;
   sugakuStats: SugakuSummaryStats | null;
+  kokugoStats: SimpleSubjectStats | null;
+  rikaStats: SimpleSubjectStats | null;
 }
 
 interface AuthContextType {
@@ -112,16 +124,38 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             "sugaku_progress",
             "state"
           );
+          const kokugoRef = doc(
+            db,
+            "users",
+            currentUser.uid,
+            "kokugo_progress",
+            "state"
+          );
+          const rikaRef = doc(
+            db,
+            "users",
+            currentUser.uid,
+            "rika_progress",
+            "state"
+          );
 
-          const [userSnap, socialSnap, sugakuSnap, weakCountSnap] =
-            await Promise.all([
-              getDoc(userRef),
-              getDoc(socialRef).catch(() => null),
-              getDoc(sugakuRef).catch(() => null),
-              getCountFromServer(
-                query(collection(db, `users/${currentUser.uid}/weak_words`))
-              ).catch(() => null),
-            ]);
+          const [
+            userSnap,
+            socialSnap,
+            sugakuSnap,
+            kokugoSnap,
+            rikaSnap,
+            weakCountSnap,
+          ] = await Promise.all([
+            getDoc(userRef),
+            getDoc(socialRef).catch(() => null),
+            getDoc(sugakuRef).catch(() => null),
+            getDoc(kokugoRef).catch(() => null),
+            getDoc(rikaRef).catch(() => null),
+            getCountFromServer(
+              query(collection(db, `users/${currentUser.uid}/weak_words`))
+            ).catch(() => null),
+          ]);
 
           let baseData: Record<string, unknown>;
           if (!userSnap.exists()) {
@@ -204,6 +238,54 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             };
           }
 
+          let kokugoStats: SimpleSubjectStats | null = null;
+          if (kokugoSnap && kokugoSnap.exists()) {
+            const kd = kokugoSnap.data();
+            const itemsObj = (kd.items ?? {}) as Record<
+              string,
+              { streak?: number }
+            >;
+            const completedCount = Object.values(itemsObj).filter(
+              (x) => (x?.streak ?? 0) >= 2
+            ).length;
+            kokugoStats = {
+              exp: typeof kd.exp === "number" ? kd.exp : 0,
+              level: typeof kd.level === "number" ? kd.level : 1,
+              streakCount:
+                typeof kd.streakCount === "number" ? kd.streakCount : 0,
+              completedCount,
+              totalCorrect:
+                typeof kd.totalCorrect === "number" ? kd.totalCorrect : 0,
+              studyCalendar: Array.isArray(kd.studyCalendar)
+                ? (kd.studyCalendar as string[])
+                : [],
+              lastStudyDate:
+                typeof kd.lastStudyDate === "string" ? kd.lastStudyDate : null,
+            };
+          }
+
+          let rikaStats: SimpleSubjectStats | null = null;
+          if (rikaSnap && rikaSnap.exists()) {
+            const rd = rikaSnap.data();
+            const completedCount = rd.completedUnits
+              ? Object.keys(rd.completedUnits as Record<string, unknown>).length
+              : 0;
+            rikaStats = {
+              exp: typeof rd.exp === "number" ? rd.exp : 0,
+              level: typeof rd.level === "number" ? rd.level : 1,
+              streakCount:
+                typeof rd.streakCount === "number" ? rd.streakCount : 0,
+              completedCount,
+              totalCorrect:
+                typeof rd.totalCorrect === "number" ? rd.totalCorrect : 0,
+              studyCalendar: Array.isArray(rd.studyCalendar)
+                ? (rd.studyCalendar as string[])
+                : [],
+              lastStudyDate:
+                typeof rd.lastStudyDate === "string" ? rd.lastStudyDate : null,
+            };
+          }
+
           setUserData({
             uid: currentUser.uid,
             displayName:
@@ -236,6 +318,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             weakWordCount: weakCountSnap ? weakCountSnap.data().count : 0,
             socialStats,
             sugakuStats,
+            kokugoStats,
+            rikaStats,
           });
         } catch (e: unknown) {
           console.error("Firestore sync error:", e);

@@ -18,6 +18,16 @@ const SUGAKU_APP_URL = (
   (isProd ? "https://step-sugaku.vercel.app" : "http://localhost:3003")
 ).replace(/\/+$/, "");
 
+const KOKUGO_APP_URL = (
+  process.env.KOKUGO_APP_URL ||
+  (isProd ? "https://step-kokugo.vercel.app" : "http://localhost:3004")
+).replace(/\/+$/, "");
+
+const RIKA_APP_URL = (
+  process.env.RIKA_APP_URL ||
+  (isProd ? "https://step-rika.vercel.app" : "http://localhost:3005")
+).replace(/\/+$/, "");
+
 const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} https://apis.google.com https://www.gstatic.com`,
@@ -61,6 +71,22 @@ const nextConfig: NextConfig = {
       {
         source: "/sugaku/:path*",
         destination: `${SUGAKU_APP_URL}/sugaku/:path*`,
+      },
+      {
+        source: "/kokugo",
+        destination: `${KOKUGO_APP_URL}/kokugo`,
+      },
+      {
+        source: "/kokugo/:path*",
+        destination: `${KOKUGO_APP_URL}/kokugo/:path*`,
+      },
+      {
+        source: "/rika",
+        destination: `${RIKA_APP_URL}/rika`,
+      },
+      {
+        source: "/rika/:path*",
+        destination: `${RIKA_APP_URL}/rika/:path*`,
       },
     ];
   },
