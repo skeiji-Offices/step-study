@@ -1,0 +1,476 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  GraduationCap,
+  Sparkles,
+  BookOpen,
+  Compass,
+  Headphones,
+  History,
+  FlaskConical,
+  Calculator,
+  ScrollText,
+  ChevronRight,
+  Pencil,
+  LogOut,
+  ShieldCheck,
+  Flame,
+  CalendarDays,
+  Lock,
+} from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import HandleNameModal from "@/components/HandleNameModal";
+
+export default function PortalHomePage() {
+  const { user, userData, loading, error, login, logout, updateProfile } =
+    useAuth();
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [dismissedFirstPrompt, setDismissedFirstPrompt] = useState(false);
+
+  const combinedCalendar = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of userData?.studyCalendar ?? []) set.add(d);
+    for (const d of userData?.socialStats?.studyCalendar ?? []) set.add(d);
+    return set;
+  }, [userData]);
+
+  const maxStreak = Math.max(
+    userData?.streakCount ?? 0,
+    userData?.socialStats?.streakCount ?? 0
+  );
+  const totalExp =
+    (userData?.exp ?? 0) + (userData?.socialStats?.exp ?? 0);
+  const unifiedLevel = Math.floor(totalExp / 100) + 1;
+
+  const needsHandleSetup = !!userData && !userData.handleName;
+  const showHandleModal =
+    isProfileOpen || (needsHandleSetup && !dismissedFirstPrompt);
+  const shownName = userData?.handleName || "プレイヤー";
+  const shownEmoji = userData?.avatarEmoji || "";
+
+  const renderCalendar = () => {
+    const today = new Date();
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const dateStr = d
+        .toLocaleDateString("ja-JP", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        })
+        .replace(/\//g, "-");
+      const isStudied = combinedCalendar.has(dateStr);
+      const isToday = i === 0;
+      days.push(
+        <div
+          key={dateStr}
+          className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
+            isStudied
+              ? "bg-indigo-500 text-white shadow-md shadow-indigo-500/30"
+              : "bg-slate-800 text-slate-500"
+          } ${isToday && !isStudied ? "ring-2 ring-amber-400" : ""}`}
+        >
+          {d.getDate()}
+        </div>
+      );
+    }
+    return days;
+  };
+
+  return (
+    <main className="min-h-screen bg-[#0B1120] text-slate-100 relative overflow-hidden pb-20">
+      {/* Background Glow */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -top-32 -left-24 w-96 h-96 bg-indigo-600/15 rounded-full blur-[120px]" />
+        <div className="absolute top-1/3 -right-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-[120px]" />
+      </div>
+
+      <HandleNameModal
+        isOpen={showHandleModal}
+        isFirstTime={needsHandleSetup && !isProfileOpen}
+        currentHandleName={userData?.handleName || ""}
+        currentAvatarEmoji={shownEmoji}
+        googlePhotoURL={user?.photoURL}
+        onSave={updateProfile}
+        onClose={() => {
+          setIsProfileOpen(false);
+          setDismissedFirstPrompt(true);
+        }}
+      />
+
+      <div className="relative z-10 max-w-4xl mx-auto px-4 pt-5 space-y-6">
+        {/* Top Bar */}
+        <header className="flex items-center justify-between gap-3 bg-slate-900/90 backdrop-blur border border-slate-800 rounded-full px-5 py-2.5 shadow-xl">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg">
+              <GraduationCap size={20} className="text-white" />
+            </div>
+            <div>
+              <div className="font-black text-base sm:text-lg leading-none text-white">
+                Step Study
+              </div>
+              <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                study.hirogeru.net
+              </div>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="text-xs text-slate-400 px-3">確認中...</div>
+          ) : user ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen(true)}
+                className="flex items-center gap-2.5 rounded-full pl-3 pr-1.5 py-1 hover:bg-slate-800 transition group text-right"
+                title="全教科共通プロフィールを変更"
+              >
+                <div className="hidden sm:block">
+                  <div className="font-bold text-slate-100 text-sm leading-none flex items-center justify-end gap-1">
+                    <span>{shownName}</span>
+                    <Pencil
+                      size={11}
+                      className="text-slate-400 group-hover:text-indigo-400"
+                    />
+                  </div>
+                  <div className="text-[11px] text-indigo-300 font-bold mt-1">
+                    総合 Lv.{unifiedLevel}
+                  </div>
+                </div>
+                {shownEmoji ? (
+                  <div className="w-9 h-9 rounded-full border-2 border-indigo-400 bg-slate-950 flex items-center justify-center text-lg">
+                    {shownEmoji}
+                  </div>
+                ) : user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt="User"
+                    className="w-9 h-9 rounded-full border-2 border-indigo-400 object-cover"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-full border-2 border-indigo-400 bg-slate-800 flex items-center justify-center text-xs font-bold">
+                    {shownName.slice(0, 1)}
+                  </div>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                className="p-2 rounded-full text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition"
+                title="ログアウト（全教科共通）"
+              >
+                <LogOut size={16} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={login}
+              className="bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs sm:text-sm px-4 py-2 rounded-full shadow flex items-center gap-2 transition active:scale-95"
+            >
+              <GoogleIcon className="w-4 h-4" />
+              <span>Googleでログイン</span>
+            </button>
+          )}
+        </header>
+
+        {/* Hero / SSO Banner */}
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/70 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-2 max-w-xl">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/30">
+                <Sparkles size={13} />
+                小学生〜中学3年生・科学ベースの教科別学習ポータル
+              </div>
+              <h1 className="text-2xl sm:text-4xl font-black text-white leading-tight">
+                {user
+                  ? `おかえり、${shownName}！`
+                  : "1回のログインで、全教科をステップアップ。"}
+              </h1>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                シーン記憶・思い出すテスト（リトリーバル）・インターバル復習で、英語も社会もムリなく定着。各教科は独立したアプリですが、Googleアカウントでシームレスに連携します。
+              </p>
+            </div>
+
+            {!user && !loading && (
+              <div className="w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={login}
+                  className="w-full sm:w-auto bg-white hover:bg-slate-100 text-slate-900 font-black py-3.5 px-6 rounded-2xl shadow-xl flex items-center justify-center gap-3 transition hover:scale-[1.02] active:scale-95"
+                >
+                  <GoogleIcon className="w-5 h-5" />
+                  <span>Googleアカウントで始める（SSO）</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <div className="text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-xl px-4 py-2.5">
+              {error}
+            </div>
+          )}
+
+          {/* Logged-in Unified Stats */}
+          {user && userData && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-rose-500/15 text-rose-400">
+                  <Flame size={22} />
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-400 font-bold">
+                    最長連続学習
+                  </div>
+                  <div className="text-xl font-black text-white">
+                    {maxStreak}
+                    <span className="text-xs font-normal text-slate-400 ml-1">
+                      日
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-400">
+                  <ShieldCheck size={22} />
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-400 font-bold">
+                    SSO 連携ステータス
+                  </div>
+                  <div className="text-sm font-black text-emerald-300 mt-0.5">
+                    全教科ログイン済み
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+                  <CalendarDays size={13} />
+                  直近7日間の学習（全教科合算）
+                </div>
+                <div className="flex justify-between items-center gap-1">
+                  {renderCalendar()}
+                </div>
+              </div>
+            </div>
+          )}
+        </motion.section>
+
+        {/* Active Subject Apps */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-lg font-black text-white">
+              学習する教科を選ぼう
+            </h2>
+            <span className="text-xs font-bold text-slate-400">
+              2教科が公開中
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* English App Card */}
+            <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-orange-950/40 border border-orange-500/40 rounded-3xl p-6 flex flex-col justify-between space-y-5 shadow-xl">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/30">
+                    <BookOpen size={13} />
+                    英語 / /english
+                  </span>
+                  {userData && (
+                    <span className="text-xs font-black text-orange-300 font-mono">
+                      Lv.{userData.level} ・ {userData.exp} EXP
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-2xl font-black text-white">
+                    Step English
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                    小学生〜中学3年生の全1,529語・153シーンを収録。イラスト×シーン記憶、まとめテスト、ネイティブ音声のビート・リスニング道場で英語の耳と語彙を鍛えます。
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <a
+                    href="/english/scene-study"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-400/30 transition"
+                  >
+                    ✨ シーン学習 × まとめテスト
+                  </a>
+                  <a
+                    href="/english/listening"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 flex items-center gap-1 transition"
+                  >
+                    <Headphones size={12} />
+                    ビート・リスニング道場
+                  </a>
+                </div>
+              </div>
+
+              <a
+                href="/english"
+                className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-slate-950 font-black text-sm flex items-center justify-between shadow-lg transition group"
+              >
+                <span>Step English を開く</span>
+                <ChevronRight
+                  size={18}
+                  className="group-hover:translate-x-1 transition-transform"
+                />
+              </a>
+            </div>
+
+            {/* Social Studies App Card */}
+            <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 border border-emerald-500/40 rounded-3xl p-6 flex flex-col justify-between space-y-5 shadow-xl">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                    <Compass size={13} />
+                    社会（地理・歴史） / /social
+                  </span>
+                  {userData?.socialStats && (
+                    <span className="text-xs font-black text-emerald-300 font-mono">
+                      Lv.{userData.socialStats.level} ・{" "}
+                      {userData.socialStats.completedScenesCount}/26シーン
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-2xl font-black text-white">
+                    Step Social
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                    日本地理12シーン＋日本史14シーン（全208用語）を「原因→できごと→結果」の因果ストーリーで暗記。歴史タイムライン道場12ステージで時代の流れも完全攻略！
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <a
+                    href="/social/study?subject=geography"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 transition"
+                  >
+                    🗺️ 日本地理（12シーン）
+                  </a>
+                  <a
+                    href="/social/study?subject=history"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition"
+                  >
+                    🏯 日本史（14シーン）
+                  </a>
+                  <a
+                    href="/social/timeline"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 flex items-center gap-1 transition"
+                  >
+                    <History size={12} />
+                    タイムライン道場
+                  </a>
+                </div>
+              </div>
+
+              <a
+                href="/social"
+                className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm flex items-center justify-between shadow-lg transition group"
+              >
+                <span>Step Social を開く</span>
+                <ChevronRight
+                  size={18}
+                  className="group-hover:translate-x-1 transition-transform"
+                />
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* Upcoming Subjects */}
+        <section className="space-y-3 pt-2">
+          <h2 className="text-sm font-black text-slate-400 px-1">
+            これから増える教科（順次開発予定）
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {[
+              {
+                name: "Step Science（理科）",
+                path: "/science",
+                desc: "実験・天体・人体を図解シーンと原因→結果で理解",
+                icon: FlaskConical,
+                color: "text-cyan-400",
+              },
+              {
+                name: "Step Math（数学）",
+                path: "/math",
+                desc: "公式のイメージ理解＋つまずきパターン別演習",
+                icon: Calculator,
+                color: "text-violet-400",
+              },
+              {
+                name: "Step Kokugo（国語）",
+                path: "/kokugo",
+                desc: "漢字・ことわざ・古文単語を場面ストーリーで定着",
+                icon: ScrollText,
+                color: "text-rose-400",
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.path}
+                  className="bg-slate-900/60 border border-slate-800/90 rounded-2xl p-4 space-y-2 opacity-75"
+                >
+                  <div className="flex items-center justify-between">
+                    <Icon size={18} className={item.color} />
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
+                      <Lock size={10} />
+                      準備中
+                    </span>
+                  </div>
+                  <div className="font-bold text-sm text-slate-200">
+                    {item.name}
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function GoogleIcon({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+        fill="#4285F4"
+      />
+      <path
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+        fill="#34A853"
+      />
+      <path
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+        fill="#FBBC05"
+      />
+      <path
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+        fill="#EA4335"
+      />
+    </svg>
+  );
+}

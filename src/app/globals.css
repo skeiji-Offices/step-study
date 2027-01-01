@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0B1120;
+  --foreground: #F8FAFC;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+}
+
+.btn-primary {
+  @apply bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-transform hover:scale-[1.02] active:scale-95 text-center;
+  box-shadow: 0 4px 16px 0 rgba(99, 102, 241, 0.35);
+}
