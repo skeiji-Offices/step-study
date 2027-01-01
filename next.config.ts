@@ -7,9 +7,10 @@ const ENGLISH_APP_URL = (
   (isProd ? "https://step-english-teal.vercel.app" : "http://localhost:3002")
 ).replace(/\/+$/, "");
 
-const SOCIAL_APP_URL = (
+const SYAKAI_APP_URL = (
+  process.env.SYAKAI_APP_URL ||
   process.env.SOCIAL_APP_URL ||
-  (isProd ? "https://step-social.vercel.app" : "http://localhost:3001")
+  (isProd ? "https://step-syakai.vercel.app" : "http://localhost:3001")
 ).replace(/\/+$/, "");
 
 const cspDirectives = [
@@ -41,12 +42,12 @@ const nextConfig: NextConfig = {
         destination: `${ENGLISH_APP_URL}/english/:path*`,
       },
       {
-        source: "/social",
-        destination: `${SOCIAL_APP_URL}/social`,
+        source: "/syakai",
+        destination: `${SYAKAI_APP_URL}/syakai`,
       },
       {
-        source: "/social/:path*",
-        destination: `${SOCIAL_APP_URL}/social/:path*`,
+        source: "/syakai/:path*",
+        destination: `${SYAKAI_APP_URL}/syakai/:path*`,
       },
     ];
   },

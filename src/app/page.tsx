@@ -338,7 +338,7 @@ export default function PortalHomePage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                     <Compass size={13} />
-                    社会（地理・歴史） / /social
+                    社会（地理・歴史） / /syakai
                   </span>
                   {userData?.socialStats && (
                     <span className="text-xs font-black text-emerald-300 font-mono">
@@ -350,7 +350,7 @@ export default function PortalHomePage() {
 
                 <div>
                   <h3 className="text-2xl font-black text-white">
-                    Step Social
+                    Step Syakai
                   </h3>
                   <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
                     日本地理12シーン＋日本史14シーン（全208用語）を「原因→できごと→結果」の因果ストーリーで暗記。歴史タイムライン道場12ステージで時代の流れも完全攻略！
@@ -359,19 +359,19 @@ export default function PortalHomePage() {
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <a
-                    href="/social/study?subject=geography"
+                    href="/syakai/study?subject=geography"
                     className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 transition"
                   >
                     🗺️ 日本地理（12シーン）
                   </a>
                   <a
-                    href="/social/study?subject=history"
+                    href="/syakai/study?subject=history"
                     className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition"
                   >
                     🏯 日本史（14シーン）
                   </a>
                   <a
-                    href="/social/timeline"
+                    href="/syakai/timeline"
                     className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 flex items-center gap-1 transition"
                   >
                     <History size={12} />
@@ -381,10 +381,10 @@ export default function PortalHomePage() {
               </div>
 
               <a
-                href="/social"
+                href="/syakai"
                 className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm flex items-center justify-between shadow-lg transition group"
               >
-                <span>Step Social を開く</span>
+                <span>Step Syakai を開く</span>
                 <ChevronRight
                   size={18}
                   className="group-hover:translate-x-1 transition-transform"
@@ -402,15 +402,15 @@ export default function PortalHomePage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[
               {
-                name: "Step Science（理科）",
-                path: "/science",
+                name: "Step Rika（理科）",
+                path: "/rika",
                 desc: "実験・天体・人体を図解シーンと原因→結果で理解",
                 icon: FlaskConical,
                 color: "text-cyan-400",
               },
               {
-                name: "Step Math（数学）",
-                path: "/math",
+                name: "Step Sugaku（数学）",
+                path: "/sugaku",
                 desc: "公式のイメージ理解＋つまずきパターン別演習",
                 icon: Calculator,
                 color: "text-violet-400",
