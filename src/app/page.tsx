@@ -196,7 +196,7 @@ export default function PortalHomePage() {
                   : "1回のログインで、全教科をステップアップ。"}
               </h1>
               <p className="text-sm text-slate-300 leading-relaxed">
-                シーン記憶・思い出すテスト（リトリーバル）・インターバル復習で、英語も社会もムリなく定着。各教科は独立したアプリですが、Googleアカウントでシームレスに連携します。
+                シーン記憶・思い出すテスト・インターバル復習で、英語も社会もムリなく定着。Googleアカウントでログインすれば、どの教科の学習記録も自動で保存されます。
               </p>
             </div>
 
@@ -208,7 +208,7 @@ export default function PortalHomePage() {
                   className="w-full sm:w-auto bg-white hover:bg-slate-100 text-slate-900 font-black py-3.5 px-6 rounded-2xl shadow-xl flex items-center justify-center gap-3 transition hover:scale-[1.02] active:scale-95"
                 >
                   <GoogleIcon className="w-5 h-5" />
-                  <span>Googleアカウントで始める（SSO）</span>
+                  <span>Googleアカウントで始める</span>
                 </button>
               </div>
             )}
@@ -246,10 +246,13 @@ export default function PortalHomePage() {
                 </div>
                 <div>
                   <div className="text-[11px] text-slate-400 font-bold">
-                    SSO 連携ステータス
+                    全教科の合計 EXP
                   </div>
-                  <div className="text-sm font-black text-emerald-300 mt-0.5">
-                    全教科ログイン済み
+                  <div className="text-xl font-black text-emerald-300">
+                    {totalExp}
+                    <span className="text-xs font-normal text-slate-400 ml-1">
+                      EXP (Lv.{unifiedLevel})
+                    </span>
                   </div>
                 </div>
               </div>
