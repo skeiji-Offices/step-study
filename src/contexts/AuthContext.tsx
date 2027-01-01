@@ -36,6 +36,16 @@ export interface SocialSummaryStats {
   lastStudyDate: string | null;
 }
 
+export interface SugakuSummaryStats {
+  exp: number;
+  level: number;
+  streakCount: number;
+  masteredUnitsCount: number;
+  totalCorrect: number;
+  studyCalendar: string[];
+  lastStudyDate: string | null;
+}
+
 export interface PortalUserData {
   uid: string;
   displayName: string;
@@ -50,6 +60,7 @@ export interface PortalUserData {
   lastStudyDate: string | null;
   weakWordCount: number;
   socialStats: SocialSummaryStats | null;
+  sugakuStats: SugakuSummaryStats | null;
 }
 
 interface AuthContextType {
@@ -94,14 +105,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             "social_progress",
             "state"
           );
+          const sugakuRef = doc(
+            db,
+            "users",
+            currentUser.uid,
+            "sugaku_progress",
+            "state"
+          );
 
-          const [userSnap, socialSnap, weakCountSnap] = await Promise.all([
-            getDoc(userRef),
-            getDoc(socialRef).catch(() => null),
-            getCountFromServer(
-              query(collection(db, `users/${currentUser.uid}/weak_words`))
-            ).catch(() => null),
-          ]);
+          const [userSnap, socialSnap, sugakuSnap, weakCountSnap] =
+            await Promise.all([
+              getDoc(userRef),
+              getDoc(socialRef).catch(() => null),
+              getDoc(sugakuRef).catch(() => null),
+              getCountFromServer(
+                query(collection(db, `users/${currentUser.uid}/weak_words`))
+              ).catch(() => null),
+            ]);
 
           let baseData: Record<string, unknown>;
           if (!userSnap.exists()) {
@@ -158,6 +178,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             };
           }
 
+          let sugakuStats: SugakuSummaryStats | null = null;
+          if (sugakuSnap && sugakuSnap.exists()) {
+            const md = sugakuSnap.data();
+            const unitsObj = (md.units ?? {}) as Record<
+              string,
+              { streak?: number }
+            >;
+            const masteredUnitsCount = Object.values(unitsObj).filter(
+              (u) => (u?.streak ?? 0) >= 2
+            ).length;
+            sugakuStats = {
+              exp: typeof md.exp === "number" ? md.exp : 0,
+              level: typeof md.level === "number" ? md.level : 1,
+              streakCount:
+                typeof md.streakCount === "number" ? md.streakCount : 0,
+              masteredUnitsCount,
+              totalCorrect:
+                typeof md.totalCorrect === "number" ? md.totalCorrect : 0,
+              studyCalendar: Array.isArray(md.studyCalendar)
+                ? (md.studyCalendar as string[])
+                : [],
+              lastStudyDate:
+                typeof md.lastStudyDate === "string" ? md.lastStudyDate : null,
+            };
+          }
+
           setUserData({
             uid: currentUser.uid,
             displayName:
@@ -189,6 +235,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 : null,
             weakWordCount: weakCountSnap ? weakCountSnap.data().count : 0,
             socialStats,
+            sugakuStats,
           });
         } catch (e: unknown) {
           console.error("Firestore sync error:", e);

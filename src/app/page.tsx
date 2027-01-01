@@ -33,15 +33,19 @@ export default function PortalHomePage() {
     const set = new Set<string>();
     for (const d of userData?.studyCalendar ?? []) set.add(d);
     for (const d of userData?.socialStats?.studyCalendar ?? []) set.add(d);
+    for (const d of userData?.sugakuStats?.studyCalendar ?? []) set.add(d);
     return set;
   }, [userData]);
 
   const maxStreak = Math.max(
     userData?.streakCount ?? 0,
-    userData?.socialStats?.streakCount ?? 0
+    userData?.socialStats?.streakCount ?? 0,
+    userData?.sugakuStats?.streakCount ?? 0
   );
   const totalExp =
-    (userData?.exp ?? 0) + (userData?.socialStats?.exp ?? 0);
+    (userData?.exp ?? 0) +
+    (userData?.socialStats?.exp ?? 0) +
+    (userData?.sugakuStats?.exp ?? 0);
   const unifiedLevel = Math.floor(totalExp / 100) + 1;
 
   const needsHandleSetup = !!userData && !userData.handleName;
@@ -277,7 +281,7 @@ export default function PortalHomePage() {
               学習する教科を選ぼう
             </h2>
             <span className="text-xs font-bold text-slate-400">
-              2教科が公開中
+              3教科が公開中
             </span>
           </div>
 
@@ -394,6 +398,65 @@ export default function PortalHomePage() {
                 />
               </a>
             </div>
+
+            {/* Math App Card */}
+            <div className="md:col-span-2 bg-gradient-to-br from-slate-900 via-slate-900 to-violet-950/50 border border-violet-500/40 rounded-3xl p-6 flex flex-col justify-between space-y-5 shadow-xl">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/30">
+                    <Calculator size={13} />
+                    数学・算数 / /sugaku
+                  </span>
+                  {userData?.sugakuStats && (
+                    <span className="text-xs font-black text-violet-300 font-mono">
+                      Lv.{userData.sugakuStats.level} ・{" "}
+                      {userData.sugakuStats.masteredUnitsCount}/16単元定着
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-2xl font-black text-white">
+                    Step Sugaku
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                    小学生の算数〜中学3年の数学まで全16単元をランダム数値で無限生成！数直線・天秤・面積図・グラフの図解と「途中式ステップ演習」、さらに60秒の「計算スピード道場」で実戦力を最短強化します。
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <a
+                    href="/sugaku/drill"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-violet-500/15 hover:bg-violet-500/30 text-violet-300 border border-violet-400/30 transition"
+                  >
+                    📐 図解＆ステップ演習（16単元）
+                  </a>
+                  <a
+                    href="/sugaku/drill?mode=mix"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/30 transition"
+                  >
+                    🎯 学年別ミックス実戦テスト
+                  </a>
+                  <a
+                    href="/sugaku/speed"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition"
+                  >
+                    ⚡ 60秒 計算スピード道場
+                  </a>
+                </div>
+              </div>
+
+              <a
+                href="/sugaku"
+                className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-violet-500 to-cyan-400 hover:from-violet-400 hover:to-cyan-300 text-slate-950 font-black text-sm flex items-center justify-between shadow-lg transition group"
+              >
+                <span>Step Sugaku を開く</span>
+                <ChevronRight
+                  size={18}
+                  className="group-hover:translate-x-1 transition-transform"
+                />
+              </a>
+            </div>
           </div>
         </section>
 
@@ -402,28 +465,21 @@ export default function PortalHomePage() {
           <h2 className="text-sm font-black text-slate-400 px-1">
             これから増える教科（順次開発予定）
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
-              {
-                name: "Step Rika（理科）",
-                path: "/rika",
-                desc: "実験・天体・人体を図解シーンと原因→結果で理解",
-                icon: FlaskConical,
-                color: "text-cyan-400",
-              },
-              {
-                name: "Step Sugaku（数学）",
-                path: "/sugaku",
-                desc: "公式のイメージ理解＋つまずきパターン別演習",
-                icon: Calculator,
-                color: "text-violet-400",
-              },
               {
                 name: "Step Kokugo（国語）",
                 path: "/kokugo",
-                desc: "漢字・ことわざ・古文単語を場面ストーリーで定着",
+                desc: "漢字・語彙・慣用句・接続詞・古文単語をテンポよく定着",
                 icon: ScrollText,
                 color: "text-rose-400",
+              },
+              {
+                name: "Step Rika（理科）",
+                path: "/rika",
+                desc: "実験・天体・人体を図解と原因→結果で理解",
+                icon: FlaskConical,
+                color: "text-cyan-400",
               },
             ].map((item) => {
               const Icon = item.icon;

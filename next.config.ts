@@ -13,6 +13,11 @@ const SYAKAI_APP_URL = (
   (isProd ? "https://step-syakai.vercel.app" : "http://localhost:3001")
 ).replace(/\/+$/, "");
 
+const SUGAKU_APP_URL = (
+  process.env.SUGAKU_APP_URL ||
+  (isProd ? "https://step-sugaku.vercel.app" : "http://localhost:3003")
+).replace(/\/+$/, "");
+
 const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} https://apis.google.com https://www.gstatic.com`,
@@ -48,6 +53,14 @@ const nextConfig: NextConfig = {
       {
         source: "/syakai/:path*",
         destination: `${SYAKAI_APP_URL}/syakai/:path*`,
+      },
+      {
+        source: "/sugaku",
+        destination: `${SUGAKU_APP_URL}/sugaku`,
+      },
+      {
+        source: "/sugaku/:path*",
+        destination: `${SUGAKU_APP_URL}/sugaku/:path*`,
       },
     ];
   },
