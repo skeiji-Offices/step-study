@@ -73,6 +73,7 @@ export interface PortalUserData {
   sugakuStats: SugakuSummaryStats | null;
   kokugoStats: SimpleSubjectStats | null;
   rikaStats: SimpleSubjectStats | null;
+  mockBestScore: number | null;
 }
 
 interface AuthContextType {
@@ -138,6 +139,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             "rika_progress",
             "state"
           );
+          const mockRef = doc(
+            db,
+            "users",
+            currentUser.uid,
+            "mock_tests",
+            "history"
+          );
 
           const [
             userSnap,
@@ -145,6 +153,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             sugakuSnap,
             kokugoSnap,
             rikaSnap,
+            mockSnap,
             weakCountSnap,
           ] = await Promise.all([
             getDoc(userRef),
@@ -152,6 +161,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             getDoc(sugakuRef).catch(() => null),
             getDoc(kokugoRef).catch(() => null),
             getDoc(rikaRef).catch(() => null),
+            getDoc(mockRef).catch(() => null),
             getCountFromServer(
               query(collection(db, `users/${currentUser.uid}/weak_words`))
             ).catch(() => null),
@@ -286,6 +296,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             };
           }
 
+          const mockBestScore =
+            mockSnap && mockSnap.exists() && typeof mockSnap.data().bestScore === "number"
+              ? (mockSnap.data().bestScore as number)
+              : null;
+
           setUserData({
             uid: currentUser.uid,
             displayName:
@@ -320,6 +335,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             sugakuStats,
             kokugoStats,
             rikaStats,
+            mockBestScore,
           });
         } catch (e: unknown) {
           console.error("Firestore sync error:", e);

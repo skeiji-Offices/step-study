@@ -18,7 +18,9 @@ import {
   ShieldCheck,
   Flame,
   CalendarDays,
+  Award,
 } from "lucide-react";
+import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import HandleNameModal from "@/components/HandleNameModal";
 
@@ -278,6 +280,55 @@ export default function PortalHomePage() {
             </div>
           )}
         </motion.section>
+
+        {/* 5-Subject 300-Point Mock Exam Highlight Banner */}
+        <Link
+          href="/mock-test"
+          className="block bg-gradient-to-r from-amber-500/20 via-indigo-950/90 to-rose-950/60 hover:from-amber-500/30 border-2 border-amber-400/60 rounded-3xl p-5 sm:p-6 shadow-2xl transition group"
+        >
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="space-y-1.5 max-w-xl">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 text-xs font-black px-3 py-1 rounded-full bg-amber-400 text-slate-950">
+                  <Award size={13} />
+                  5教科 300点満点
+                </span>
+                <span className="text-xs font-bold text-amber-200">
+                  各教科60点 × 5教科 ・ レーダーチャート＆推定偏差値つき
+                </span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black text-white">
+                5教科 実力模試にチャレンジ！
+              </h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                英語・数学・国語・理科・社会をまとめて受験！実力ミニ模試（30問）と本格模試（60問）から選んで、得意教科と苦手教科を一発診断できます。
+              </p>
+            </div>
+            <div className="flex items-center gap-3 ml-auto">
+              {userData?.mockBestScore !== null &&
+                userData?.mockBestScore !== undefined && (
+                  <div className="text-right bg-slate-950/70 border border-amber-400/40 rounded-2xl px-3.5 py-2">
+                    <div className="text-[10px] font-bold text-slate-400">
+                      自己ベスト
+                    </div>
+                    <div className="font-mono font-black text-lg text-amber-300 leading-none mt-0.5">
+                      {userData.mockBestScore}
+                      <span className="text-xs text-slate-400 font-normal">
+                        /300
+                      </span>
+                    </div>
+                  </div>
+                )}
+              <div className="px-4 py-3 rounded-2xl bg-amber-400 group-hover:bg-amber-300 text-slate-950 font-black text-sm flex items-center gap-1 transition">
+                <span>模試を受ける</span>
+                <ChevronRight
+                  size={18}
+                  className="group-hover:translate-x-1 transition-transform"
+                />
+              </div>
+            </div>
+          </div>
+        </Link>
 
         {/* Active Subject Apps */}
         <section className="space-y-4">
