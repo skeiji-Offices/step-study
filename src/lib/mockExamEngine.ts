@@ -424,6 +424,12 @@ export async function submitLeaderboardEntry(
       (record.totalScore === existing.totalScore &&
         record.elapsedSeconds < (existing.elapsedSeconds ?? Infinity));
 
+    const clampedElapsed = Math.max(
+      0,
+      Math.min(86400, Math.round(record.elapsedSeconds))
+    );
+    const clampedAttempts = Math.min(1000, attempts);
+
     const payload = shouldReplaceScore
       ? {
           uid,
@@ -432,9 +438,9 @@ export async function submitLeaderboardEntry(
           totalScore: Math.round(record.totalScore),
           subjectScores: record.subjectScores,
           rank: record.rank,
-          deviationScore: record.deviationScore,
-          elapsedSeconds: record.elapsedSeconds,
-          attempts,
+          deviationScore: Math.round(record.deviationScore),
+          elapsedSeconds: clampedElapsed,
+          attempts: clampedAttempts,
           updatedAt: serverTimestamp(),
         }
       : {
@@ -444,9 +450,13 @@ export async function submitLeaderboardEntry(
           totalScore: existing.totalScore ?? Math.round(record.totalScore),
           subjectScores: existing.subjectScores ?? record.subjectScores,
           rank: existing.rank ?? record.rank,
-          deviationScore: existing.deviationScore ?? record.deviationScore,
-          elapsedSeconds: existing.elapsedSeconds ?? record.elapsedSeconds,
-          attempts,
+          deviationScore:
+            existing.deviationScore ?? Math.round(record.deviationScore),
+          elapsedSeconds: Math.max(
+            0,
+            Math.min(86400, Math.round(existing.elapsedSeconds ?? clampedElapsed))
+          ),
+          attempts: clampedAttempts,
           updatedAt: serverTimestamp(),
         };
 

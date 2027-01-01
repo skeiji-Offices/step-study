@@ -14,25 +14,12 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == 'nEd92H8qWaeExhHGz1eiWw0QFmJ3';
     }
 
-    match /users/{userId}/{document=**} {
-      allow read, write: if isOwner(userId);
+    function validSubjScore(val) {
+      return val is int && val >= 0 && val <= 60;
     }
 
-    match /word_master/{document=**} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
-    }
-
-    match /mock_leaderboards/{boardId}/entries/{entryUid} {
-      allow read: if isAuthenticated();
-      allow create, update: if isOwner(entryUid)
-        && request.resource.data.totalScore is int
-        && request.resource.data.totalScore >= 0
-        && request.resource.data.totalScore <= 300
-        && request.resource.data.handleName is string
-        && request.resource.data.handleName.size() >= 1
-        && request.resource.data.handleName.size() <= 16
-        && request.resource.data.keys().hasOnly([
+    function validLeaderboardEntry(entryUid, data) {
+      return data.keys().hasOnly([
           'uid',
           'handleName',
           'avatarEmoji',
@@ -43,7 +30,56 @@ service cloud.firestore {
           'elapsedSeconds',
           'attempts',
           'updatedAt'
-        ]);
+        ])
+        && data.uid == entryUid
+        && data.handleName is string
+        && data.handleName.size() >= 1
+        && data.handleName.size() <= 16
+        && data.avatarEmoji is string
+        && data.avatarEmoji.size() <= 16
+        && data.totalScore is int
+        && data.totalScore >= 0
+        && data.totalScore <= 300
+        && data.rank in ['S', 'A', 'B', 'C', 'D']
+        && data.deviationScore is int
+        && data.deviationScore >= 30
+        && data.deviationScore <= 75
+        && data.elapsedSeconds is int
+        && data.elapsedSeconds >= 0
+        && data.elapsedSeconds <= 86400
+        && data.attempts is int
+        && data.attempts >= 1
+        && data.attempts <= 1000
+        && data.subjectScores is map
+        && data.subjectScores.keys().hasOnly(['english', 'sugaku', 'kokugo', 'rika', 'syakai'])
+        && validSubjScore(data.subjectScores.english)
+        && validSubjScore(data.subjectScores.sugaku)
+        && validSubjScore(data.subjectScores.kokugo)
+        && validSubjScore(data.subjectScores.rika)
+        && validSubjScore(data.subjectScores.syakai)
+        && data.totalScore == (
+          data.subjectScores.english
+          + data.subjectScores.sugaku
+          + data.subjectScores.kokugo
+          + data.subjectScores.rika
+          + data.subjectScores.syakai
+        );
+    }
+
+    match /users/{userId}/{document=**} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /word_master/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /mock_leaderboards/{boardId}/entries/{entryUid} {
+      allow read: if isAuthenticated() && boardId.size() <= 64;
+      allow create, update: if isOwner(entryUid)
+        && boardId.size() <= 64
+        && validLeaderboardEntry(entryUid, request.resource.data);
       allow delete: if isOwner(entryUid);
     }
   }
