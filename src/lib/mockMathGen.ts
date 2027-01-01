@@ -10,11 +10,11 @@ export interface GeneratedMockMath {
   explanationJa: string;
 }
 
-function randInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+function randInt(rng: () => number, min: number, max: number): number {
+  return Math.floor(rng() * (max - min + 1)) + min;
 }
-function pick<T>(arr: readonly T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
+function pick<T>(rng: () => number, arr: readonly T[]): T {
+  return arr[Math.floor(rng() * arr.length)];
 }
 function fmtSigned(n: number): string {
   return n >= 0 ? `+ ${n}` : `− ${Math.abs(n)}`;
@@ -37,15 +37,16 @@ function unique3(correct: string, cands: string[]): [string, string, string] {
 
 export function generateMockMathQuestion(
   grade: "elem" | "jh1" | "jh2" | "jh3",
-  idx: number
+  idx: number,
+  rng: () => number = Math.random
 ): GeneratedMockMath {
-  const id = `mm_${grade}_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
+  const id = `mm_${grade}_${idx}_${Math.floor(rng() * 1e9).toString(36)}`;
 
   if (grade === "elem") {
     const kind = idx % 3;
     if (kind === 0) {
-      const base = pick([400, 500, 600, 800, 1000, 1200, 1500]);
-      const pct = pick([10, 20, 25, 30, 40]);
+      const base = pick(rng, [400, 500, 600, 800, 1000, 1200, 1500]);
+      const pct = pick(rng, [10, 20, 25, 30, 40]);
       const ans = (base * (100 - pct)) / 100;
       return {
         id,
@@ -64,8 +65,8 @@ export function generateMockMathQuestion(
       };
     }
     if (kind === 1) {
-      const speed = pick([40, 50, 60, 70, 80]);
-      const time = pick([2, 3, 4, 5]);
+      const speed = pick(rng, [40, 50, 60, 70, 80]);
+      const time = pick(rng, [2, 3, 4, 5]);
       const dist = speed * time;
       return {
         id,
@@ -83,8 +84,8 @@ export function generateMockMathQuestion(
         explanationJa: `時間 = 道のり ÷ 速さ = ${dist} ÷ ${speed} = ${time}時間。`,
       };
     }
-    const base = pick([6, 8, 10, 12, 14]);
-    const h = pick([4, 5, 6, 7, 8]);
+    const base = pick(rng, [6, 8, 10, 12, 14]);
+    const h = pick(rng, [4, 5, 6, 7, 8]);
     const ans = (base * h) / 2;
     return {
       id,
@@ -106,8 +107,8 @@ export function generateMockMathQuestion(
   if (grade === "jh1") {
     const kind = idx % 3;
     if (kind === 0) {
-      const a = randInt(-9, 6);
-      const b = randInt(3, 9);
+      const a = randInt(rng, -9, 6);
+      const b = randInt(rng, 3, 9);
       const ans = a + b;
       return {
         id,
@@ -122,10 +123,10 @@ export function generateMockMathQuestion(
       };
     }
     if (kind === 1) {
-      const x = pick([-4, -3, -2, 2, 3, 4, 5, 6]);
-      const a = pick([3, 4, 5]);
-      const c = pick([1, 2]);
-      const b = pick([-6, -4, -3, 2, 4, 5]);
+      const x = pick(rng, [-4, -3, -2, 2, 3, 4, 5, 6]);
+      const a = pick(rng, [3, 4, 5]);
+      const c = pick(rng, [1, 2]);
+      const b = pick(rng, [-6, -4, -3, 2, 4, 5]);
       const d = (a - c) * x + b;
       return {
         id,
@@ -143,8 +144,8 @@ export function generateMockMathQuestion(
         explanationJa: `移項して整理すると ${a - c}x = ${d - b} → x = ${x}。`,
       };
     }
-    const k = pick([12, 18, 24, -12, -18]);
-    const x1 = pick([2, 3]);
+    const k = pick(rng, [12, 18, 24, -12, -18]);
+    const x1 = pick(rng, [2, 3]);
     const y1 = k / x1;
     const x2 = 6;
     const y2 = k / x2;
@@ -164,9 +165,9 @@ export function generateMockMathQuestion(
   if (grade === "jh2") {
     const kind = idx % 3;
     if (kind === 0) {
-      const x = randInt(2, 6);
-      const y = randInt(1, 5);
-      const a1 = pick([2, 3]);
+      const x = randInt(rng, 2, 6);
+      const y = randInt(rng, 1, 5);
+      const a1 = pick(rng, [2, 3]);
       const a2 = 1;
       const c1 = a1 * x + y;
       const c2 = a2 * x - y;
@@ -187,9 +188,9 @@ export function generateMockMathQuestion(
       };
     }
     if (kind === 1) {
-      const a = pick([-2, 2, 3]);
-      const b = pick([-4, -2, 1, 3, 5]);
-      const x1 = pick([2, 3]);
+      const a = pick(rng, [-2, 2, 3]);
+      const b = pick(rng, [-4, -2, 1, 3, 5]);
+      const x1 = pick(rng, [2, 3]);
       const y1 = a * x1 + b;
       return {
         id,
@@ -203,7 +204,7 @@ export function generateMockMathQuestion(
         explanationJa: `${y1} = ${a} × ${x1} + b より b = ${y1} − ${a * x1} = ${b}。`,
       };
     }
-    const sides = pick([5, 6, 7, 8, 9]);
+    const sides = pick(rng, [5, 6, 7, 8, 9]);
     const ans = 180 * (sides - 2);
     return {
       id,
@@ -225,8 +226,8 @@ export function generateMockMathQuestion(
   // jh3
   const kind = idx % 3;
   if (kind === 0) {
-    const a = pick([-5, -3, -2, 2, 3, 4, 5]);
-    const b = pick([-4, -2, 2, 3, 4, 6]);
+    const a = pick(rng, [-5, -3, -2, 2, 3, 4, 5]);
+    const b = pick(rng, [-4, -2, 2, 3, 4, 6]);
     const sum = a + b;
     const prod = a * b;
     const f = (k: number) => (k >= 0 ? `(x + ${k})` : `(x − ${Math.abs(k)})`);
@@ -249,8 +250,8 @@ export function generateMockMathQuestion(
     };
   }
   if (kind === 1) {
-    const outer = pick([2, 3, 4, 5]);
-    const inner = pick([2, 3, 5, 7]);
+    const outer = pick(rng, [2, 3, 4, 5]);
+    const inner = pick(rng, [2, 3, 5, 7]);
     const total = outer * outer * inner;
     const ans = `${outer}√${inner}`;
     return {
@@ -269,8 +270,8 @@ export function generateMockMathQuestion(
       explanationJa: `${total} = ${outer}² × ${inner} なので √${total} = ${ans}。`,
     };
   }
-  const r1 = pick([-5, -3, -2, 1, 2, 3]);
-  const r2 = pick([-4, -1, 2, 4, 5, 6].filter((v) => v !== r1));
+  const r1 = pick(rng, [-5, -3, -2, 1, 2, 3]);
+  const r2 = pick(rng, [-4, -1, 2, 4, 5, 6].filter((v) => v !== r1));
   const [a, b] = r1 < r2 ? [r1, r2] : [r2, r1];
   const coefX = -(a + b);
   const c = a * b;

@@ -1,0 +1,50 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && request.auth.uid == 'nEd92H8qWaeExhHGz1eiWw0QFmJ3';
+    }
+
+    match /users/{userId}/{document=**} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /word_master/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /mock_leaderboards/{boardId}/entries/{entryUid} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(entryUid)
+        && request.resource.data.totalScore is int
+        && request.resource.data.totalScore >= 0
+        && request.resource.data.totalScore <= 300
+        && request.resource.data.handleName is string
+        && request.resource.data.handleName.size() >= 1
+        && request.resource.data.handleName.size() <= 16
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'handleName',
+          'avatarEmoji',
+          'totalScore',
+          'subjectScores',
+          'rank',
+          'deviationScore',
+          'elapsedSeconds',
+          'attempts',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(entryUid);
+    }
+  }
+}

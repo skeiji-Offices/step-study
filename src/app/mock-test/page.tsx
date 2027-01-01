@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Award,
@@ -16,23 +17,40 @@ import {
   TrendingUp,
   ArrowUpRight,
   AlertCircle,
+  Trophy,
+  Users,
+  Shuffle,
+  Share2,
+  Check,
+  Dices,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
+  buildLeaderboardBoardId,
   evaluateMockExam,
+  fetchLeaderboard,
   generateMockExam,
+  LeaderboardEntry,
   loadMockHistory,
   MOCK_FORMAT_OPTIONS,
   MOCK_GRADE_OPTIONS,
   MOCK_SUBJECTS,
+  MockExamMode,
   MockExamRecord,
   MockFormatId,
   MockGradeLevel,
   MockQuestion,
   MockSubjectId,
   saveMockRecord,
+  submitLeaderboardEntry,
 } from "@/lib/mockExamEngine";
+import {
+  generateRandomRoomCode,
+  getCurrentWeekInfo,
+  normalizeRoomCode,
+} from "@/lib/seededRng";
 import FiveSubjectRadar from "@/components/FiveSubjectRadar";
+import MockLeaderboard from "@/components/MockLeaderboard";
 
 type Phase = "lobby" | "exam" | "report";
 
@@ -42,12 +60,17 @@ function formatTime(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export default function MockTestPage() {
-  const { user, userData } = useAuth();
+function MockTestPageInner() {
+  const searchParams = useSearchParams();
+  const { user, userData, login } = useAuth();
+  const weekInfo = useMemo(() => getCurrentWeekInfo(), []);
 
   const [phase, setPhase] = useState<Phase>("lobby");
+  const [examMode, setExamMode] = useState<MockExamMode>("unified_weekly");
+  const [roomCode, setRoomCode] = useState<string>("");
   const [gradeLevel, setGradeLevel] = useState<MockGradeLevel>("all");
   const [formatId, setFormatId] = useState<MockFormatId>("mini300");
+  const [copiedKey, setCopiedKey] = useState<"invite" | "result" | null>(null);
 
   // Exam state
   const [questions, setQuestions] = useState<MockQuestion[]>([]);
@@ -58,17 +81,72 @@ export default function MockTestPage() {
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [confirmFinish, setConfirmFinish] = useState(false);
 
-  // Report & history
+  // Report & history & leaderboard
   const [latestResult, setLatestResult] = useState<MockExamRecord | null>(null);
   const [history, setHistory] = useState<MockExamRecord[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [lbLoading, setLbLoading] = useState(false);
+  const [lbError, setLbError] = useState<string | null>(null);
   const [reviewOnlyWrong, setReviewOnlyWrong] = useState(true);
   const [reviewSubjectFilter, setReviewSubjectFilter] = useState<
     "all" | MockSubjectId
   >("all");
 
+  // Pre-fill from shared invite URL (?mode=friend&code=ABC123&grade=jh2&format=mini300)
+  useEffect(() => {
+    const m = searchParams.get("mode");
+    const c = searchParams.get("code");
+    const g = searchParams.get("grade");
+    const f = searchParams.get("format");
+
+    if (m === "friend" || c) {
+      setExamMode("friend_code");
+      if (c) setRoomCode(normalizeRoomCode(c));
+    } else if (m === "random") {
+      setExamMode("random");
+    } else if (m === "weekly") {
+      setExamMode("unified_weekly");
+    }
+
+    if (g && ["all", "elem", "jh1", "jh2", "jh3"].includes(g)) {
+      setGradeLevel(g as MockGradeLevel);
+    }
+    if (f && ["mini300", "full300"].includes(f)) {
+      setFormatId(f as MockFormatId);
+    }
+  }, [searchParams]);
+
+  const activeBoardId = useMemo(
+    () => buildLeaderboardBoardId(examMode, gradeLevel, formatId, roomCode),
+    [examMode, gradeLevel, formatId, roomCode]
+  );
+
+  const refreshLeaderboard = useCallback(
+    async (boardId: string | null) => {
+      if (!boardId || !user) {
+        setLeaderboard([]);
+        setLbError(null);
+        return;
+      }
+      setLbLoading(true);
+      setLbError(null);
+      const res = await fetchLeaderboard(boardId);
+      setLeaderboard(res.entries);
+      setLbError(res.error ?? null);
+      setLbLoading(false);
+    },
+    [user]
+  );
+
   useEffect(() => {
     void loadMockHistory(user?.uid).then(setHistory);
   }, [user?.uid]);
+
+  useEffect(() => {
+    if (phase === "lobby" && activeBoardId && user) {
+      void refreshLeaderboard(activeBoardId);
+    }
+  }, [phase, activeBoardId, user, refreshLeaderboard]);
 
   useEffect(() => {
     if (phase !== "exam") return;
@@ -88,8 +166,50 @@ export default function MockTestPage() {
     return map;
   }, [questions]);
 
+  const normalizedCode = normalizeRoomCode(roomCode);
+  const canStart = examMode !== "friend_code" || normalizedCode.length >= 2;
+
+  const buildShareUrl = (
+    m: MockExamMode,
+    g: MockGradeLevel,
+    f: MockFormatId,
+    code?: string
+  ): string => {
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://study.hirogeru.net";
+    const params = new URLSearchParams();
+    params.set("grade", g);
+    params.set("format", f);
+    if (m === "friend_code" && code) {
+      params.set("mode", "friend");
+      params.set("code", normalizeRoomCode(code));
+    } else if (m === "unified_weekly") {
+      params.set("mode", "weekly");
+    }
+    return `${origin}/mock-test?${params.toString()}`;
+  };
+
+  const copyText = async (text: string, key: "invite" | "result") => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   const startExam = () => {
-    const generated = generateMockExam(gradeLevel, formatId);
+    if (!canStart) return;
+    const boardId = buildLeaderboardBoardId(
+      examMode,
+      gradeLevel,
+      formatId,
+      normalizedCode
+    );
+    const generated = generateMockExam(gradeLevel, formatId, boardId);
     setQuestions(generated);
     setAnswers({});
     setFlagged({});
@@ -102,20 +222,39 @@ export default function MockTestPage() {
   };
 
   const finishExam = async () => {
-    const record = evaluateMockExam(
-      questions,
-      answers,
+    const boardId = buildLeaderboardBoardId(
+      examMode,
       gradeLevel,
       formatId,
-      elapsedSec
+      normalizedCode
     );
+    const record = evaluateMockExam(questions, answers, {
+      mode: examMode,
+      boardId,
+      roomCode: examMode === "friend_code" ? normalizedCode : undefined,
+      gradeLevel,
+      formatId,
+      elapsedSeconds: elapsedSec,
+    });
     setLatestResult(record);
     setConfirmFinish(false);
     setReviewOnlyWrong(true);
     setReviewSubjectFilter("all");
     setPhase("report");
+
     const updated = await saveMockRecord(record, user?.uid);
     setHistory(updated);
+
+    if (boardId && user) {
+      await submitLeaderboardEntry(
+        boardId,
+        user.uid,
+        userData?.handleName || "プレイヤー",
+        userData?.avatarEmoji || "🎓",
+        record
+      );
+      await refreshLeaderboard(boardId);
+    }
   };
 
   const answeredCount = Object.keys(answers).length;
@@ -123,10 +262,22 @@ export default function MockTestPage() {
     ? Math.max(...history.map((h) => h.totalScore))
     : null;
 
+  const currentGradeLabel =
+    MOCK_GRADE_OPTIONS.find((g) => g.id === gradeLevel)?.label ?? "";
+  const currentFormatLabel =
+    formatId === "full300" ? "本格60問" : "ミニ30問";
+
   // =========================================================================
   // PHASE 1: LOBBY
   // =========================================================================
   if (phase === "lobby") {
+    const inviteUrl = buildShareUrl(
+      examMode,
+      gradeLevel,
+      formatId,
+      normalizedCode
+    );
+
     return (
       <main className="min-h-screen bg-[#0B1120] text-slate-100 p-4 pb-20">
         <div className="max-w-3xl mx-auto space-y-6">
@@ -139,7 +290,7 @@ export default function MockTestPage() {
             </a>
             {userData?.handleName && (
               <span className="text-xs font-bold text-indigo-300">
-                受験者：{userData.handleName}
+                受験者：{userData.avatarEmoji || "🎓"} {userData.handleName}
               </span>
             )}
           </header>
@@ -149,21 +300,26 @@ export default function MockTestPage() {
             animate={{ opacity: 1, y: 0 }}
             className="bg-gradient-to-br from-indigo-950/80 via-slate-900 to-amber-950/30 border border-indigo-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-4"
           >
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
-              <Award size={14} />
-              英語・数学・国語・理科・社会（各60点 × 5教科）
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-xs font-black px-3 py-1 rounded-full bg-amber-400 text-slate-950">
+                <Award size={14} />
+                5教科 300点満点
+              </span>
+              <span className="text-xs font-bold text-indigo-300">
+                {weekInfo.labelJa}（{weekInfo.rangeJa}）
+              </span>
+            </div>
             <h1 className="text-2xl sm:text-4xl font-black text-white">
-              5教科 300点満点 実力模試
+              5教科 統一模試 ＆ 友達対戦
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              5教科をまとめて受験し、<strong>300点満点の合計スコア・5教科レーダーチャート・判定ランク・推定偏差値</strong>をその場で診断！毎回ランダムに問題が作られるので何度でも実力試しができます。
+              <strong>今週の統一模試</strong>や<strong>友達対戦コード</strong>を使えば、数学の数値まで全員まったく同じ問題で300点満点勝負ができます！（ランキングには登録したハンドルネームだけが表示されます）
             </p>
 
             {bestScore !== null && (
               <div className="inline-flex items-center gap-2 bg-slate-950/80 border border-amber-400/40 rounded-2xl px-4 py-2 text-xs">
                 <TrendingUp size={15} className="text-amber-400" />
-                <span className="text-slate-300">あなたの自己ベスト：</span>
+                <span className="text-slate-300">自己ベスト：</span>
                 <strong className="text-lg font-black text-amber-300 font-mono">
                   {bestScore} / 300点
                 </strong>
@@ -173,10 +329,132 @@ export default function MockTestPage() {
           </motion.section>
 
           {/* Config Card */}
-          <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-6 shadow-xl">
+          <section className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-6 shadow-xl">
+            {/* Step 1: Exam Mode */}
             <div className="space-y-2.5">
               <h2 className="text-sm font-black text-white">
-                1. 出題レベルを選ぼう
+                1. 受験モードを選ぼう
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setExamMode("unified_weekly")}
+                  className={`text-left p-4 rounded-2xl border-2 transition space-y-1 ${
+                    examMode === "unified_weekly"
+                      ? "bg-amber-500/20 border-amber-400 text-white"
+                      : "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-600"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-black text-sm text-amber-300">
+                    <Trophy size={15} />
+                    今週の統一模試
+                  </div>
+                  <div className="text-[11px] text-slate-300 leading-relaxed">
+                    今週は全員同じ問題！週間ランキングで競い合おう。
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExamMode("friend_code");
+                    if (!roomCode) setRoomCode(generateRandomRoomCode());
+                  }}
+                  className={`text-left p-4 rounded-2xl border-2 transition space-y-1 ${
+                    examMode === "friend_code"
+                      ? "bg-indigo-500/25 border-indigo-400 text-white"
+                      : "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-600"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-black text-sm text-indigo-300">
+                    <Users size={15} />
+                    友達と対戦コード
+                  </div>
+                  <div className="text-[11px] text-slate-300 leading-relaxed">
+                    合言葉やURLを共有して、いつでも同じ問題で直接対決！
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setExamMode("random")}
+                  className={`text-left p-4 rounded-2xl border-2 transition space-y-1 ${
+                    examMode === "random"
+                      ? "bg-cyan-500/20 border-cyan-400 text-white"
+                      : "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-600"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-black text-sm text-cyan-300">
+                    <Shuffle size={15} />
+                    ランダム練習模試
+                  </div>
+                  <div className="text-[11px] text-slate-300 leading-relaxed">
+                    毎回ちがう問題で1人じっくり実力チェック。
+                  </div>
+                </button>
+              </div>
+
+              {/* Friend Room Code Box */}
+              {examMode === "friend_code" && (
+                <div className="bg-indigo-950/40 border border-indigo-500/40 rounded-2xl p-4 space-y-3 mt-2">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <label
+                      htmlFor="friend-room-code"
+                      className="text-xs font-bold text-indigo-200"
+                    >
+                      対戦ルームコード（英数字2〜12文字）
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setRoomCode(generateRandomRoomCode())}
+                      className="text-[11px] font-bold text-cyan-300 hover:text-cyan-200 flex items-center gap-1"
+                    >
+                      <Dices size={13} />
+                      新しいコードを作る
+                    </button>
+                  </div>
+                  <div className="flex gap-2 flex-wrap">
+                    <input
+                      id="friend-room-code"
+                      type="text"
+                      value={roomCode}
+                      onChange={(e) =>
+                        setRoomCode(normalizeRoomCode(e.target.value))
+                      }
+                      maxLength={12}
+                      placeholder="例：TEST01"
+                      className="flex-1 min-w-[160px] bg-slate-950 border-2 border-indigo-400/60 focus:border-indigo-400 focus:outline-none rounded-xl px-4 py-2.5 text-base font-mono font-black text-white tracking-widest uppercase"
+                    />
+                    <button
+                      type="button"
+                      disabled={!normalizedCode}
+                      onClick={() =>
+                        copyText(
+                          `【5教科 300点満点 模試で勝負しよう！】\nルームコード：${normalizedCode}\nレベル：${currentGradeLabel}（${currentFormatLabel}）\n${inviteUrl}`,
+                          "invite"
+                        )
+                      }
+                      className="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-40 transition"
+                    >
+                      {copiedKey === "invite" ? (
+                        <>
+                          <Check size={14} /> コピー完了！
+                        </>
+                      ) : (
+                        <>
+                          <Share2 size={14} /> 招待リンクをコピー
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Step 2: Grade */}
+            <div className="space-y-2.5">
+              <h2 className="text-sm font-black text-white">
+                2. 出題レベルを選ぼう
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {MOCK_GRADE_OPTIONS.map((opt) => (
@@ -199,9 +477,10 @@ export default function MockTestPage() {
               </div>
             </div>
 
+            {/* Step 3: Format */}
             <div className="space-y-2.5">
               <h2 className="text-sm font-black text-white">
-                2. 模試コースを選ぼう（どちらも300点満点）
+                3. 模試コースを選ぼう（どちらも300点満点）
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {MOCK_FORMAT_OPTIONS.map((fmt) => (
@@ -231,20 +510,44 @@ export default function MockTestPage() {
 
             <button
               type="button"
+              disabled={!canStart}
               onClick={startExam}
-              className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-slate-950 font-black text-base shadow-xl flex items-center justify-center gap-2 transition hover:scale-[1.01] active:scale-95"
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-slate-950 font-black text-base shadow-xl flex items-center justify-center gap-2 transition hover:scale-[1.01] active:scale-95 disabled:opacity-40"
             >
               <Sparkles size={18} />
-              5教科 300点満点 模試をスタート！
+              {examMode === "unified_weekly"
+                ? `今週の統一模試（${currentFormatLabel}）をスタート！`
+                : examMode === "friend_code"
+                ? `対戦ルーム「${normalizedCode || "---"}」でスタート！`
+                : "ランダム模試（300点満点）をスタート！"}
             </button>
           </section>
+
+          {/* Live Leaderboard in Lobby for Unified / Friend Modes */}
+          {examMode !== "random" && activeBoardId && (
+            <MockLeaderboard
+              titleJa={
+                examMode === "unified_weekly"
+                  ? `${weekInfo.labelJa} ランキング`
+                  : `友達対戦ルーム「${normalizedCode}」ランキング`
+              }
+              subtitleJa={`${currentGradeLabel}・${currentFormatLabel}（同点の場合は所要時間が短い方が上位）`}
+              entries={leaderboard}
+              currentUid={user?.uid}
+              loading={lbLoading}
+              error={lbError}
+              isLoggedIn={!!user}
+              onLogin={login}
+              onRefresh={() => refreshLeaderboard(activeBoardId)}
+            />
+          )}
 
           {/* Past Records */}
           {history.length > 0 && (
             <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3">
               <h2 className="text-sm font-black text-slate-200 flex items-center gap-2">
                 <FileCheck2 size={16} className="text-indigo-400" />
-                過去の模試成績（直近5回）
+                あなたの過去の模試成績（直近5回）
               </h2>
               <div className="space-y-2">
                 {history.slice(0, 5).map((rec) => {
@@ -257,16 +560,27 @@ export default function MockTestPage() {
                   const gLabel =
                     MOCK_GRADE_OPTIONS.find((g) => g.id === rec.gradeLevel)
                       ?.label ?? rec.gradeLevel;
+                  const modeTag =
+                    rec.mode === "unified_weekly"
+                      ? "統一模試"
+                      : rec.mode === "friend_code"
+                      ? `対戦:${rec.roomCode ?? ""}`
+                      : "ランダム";
                   return (
                     <div
                       key={rec.id}
                       className="bg-slate-950/70 border border-slate-800 rounded-2xl px-4 py-3 flex items-center justify-between flex-wrap gap-2"
                     >
                       <div>
-                        <div className="text-xs font-bold text-white">
-                          {gLabel}（{rec.formatId === "full300" ? "60問" : "30問"}）
+                        <div className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700">
+                            {modeTag}
+                          </span>
+                          <span>
+                            {gLabel}（{rec.formatId === "full300" ? "60問" : "30問"}）
+                          </span>
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-slate-400 mt-0.5">
                           {dt} ・ 所要 {formatTime(rec.elapsedSeconds)} ・ 推定偏差値{" "}
                           {rec.deviationScore}
                         </div>
@@ -333,9 +647,15 @@ export default function MockTestPage() {
     return (
       <main className="min-h-screen bg-[#0B1120] text-slate-100 p-4 pb-24">
         <div className="max-w-3xl mx-auto space-y-4">
-          {/* Exam Header */}
           <header className="flex items-center justify-between gap-2 flex-wrap bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                {examMode === "unified_weekly"
+                  ? "週間統一模試"
+                  : examMode === "friend_code"
+                  ? `対戦: ${normalizedCode}`
+                  : "ランダム模試"}
+              </span>
               <span className="text-xs font-mono font-black text-cyan-300 flex items-center gap-1">
                 <Clock size={14} /> {formatTime(elapsedSec)}
               </span>
@@ -364,7 +684,6 @@ export default function MockTestPage() {
             </div>
           </header>
 
-          {/* 5 Subject Tabs */}
           <div className="grid grid-cols-5 gap-1.5">
             {MOCK_SUBJECTS.map((s) => {
               const list = questionsBySubject[s.id];
@@ -393,7 +712,6 @@ export default function MockTestPage() {
             })}
           </div>
 
-          {/* Question Dots for Active Subject */}
           <div className="flex flex-wrap gap-1.5 justify-center">
             {subjQuestions.map((q, i) => {
               const isAnswered = !!answers[q.id];
@@ -421,7 +739,6 @@ export default function MockTestPage() {
             })}
           </div>
 
-          {/* Active Question Card */}
           {current && (
             <motion.div
               key={current.id}
@@ -521,7 +838,6 @@ export default function MockTestPage() {
           )}
         </div>
 
-        {/* Confirm Submit Modal */}
         {confirmFinish && (
           <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-2xl">
@@ -579,6 +895,14 @@ export default function MockTestPage() {
     ? latestResult.totalScore - prevRecord.totalScore
     : null;
 
+  const shareUrl = buildShareUrl(
+    latestResult.mode,
+    latestResult.gradeLevel,
+    latestResult.formatId,
+    latestResult.roomCode
+  );
+  const shareText = `【Step Study 5教科 300点満点模試】\n結果：${latestResult.totalScore} / 300点（判定 ${latestResult.rank}・推定偏差値 ${latestResult.deviationScore}）\n英${latestResult.subjectScores.english} / 数${latestResult.subjectScores.sugaku} / 国${latestResult.subjectScores.kokugo} / 理${latestResult.subjectScores.rika} / 社${latestResult.subjectScores.syakai}\n同じ問題で勝負しよう！\n${shareUrl}`;
+
   const reviewQuestions = questions.filter((q) => {
     if (reviewSubjectFilter !== "all" && q.subject !== reviewSubjectFilter) {
       return false;
@@ -590,21 +914,40 @@ export default function MockTestPage() {
   return (
     <main className="min-h-screen bg-[#0B1120] text-slate-100 p-4 pb-24">
       <div className="max-w-3xl mx-auto space-y-6">
-        <header className="flex items-center justify-between gap-2">
+        <header className="flex items-center justify-between gap-2 flex-wrap">
           <a
             href="/"
             className="bg-slate-900 hover:bg-slate-800 text-slate-200 px-4 py-2 rounded-full border border-slate-700 text-xs font-bold"
           >
             ← 教科ポータルへ
           </a>
-          <button
-            type="button"
-            onClick={() => setPhase("lobby")}
-            className="text-xs font-bold px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5"
-          >
-            <RotateCcw size={13} />
-            別の模試を受ける
-          </button>
+          <div className="flex items-center gap-2">
+            {latestResult.mode !== "random" && (
+              <button
+                type="button"
+                onClick={() => copyText(shareText, "result")}
+                className="text-xs font-bold px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center gap-1.5 transition"
+              >
+                {copiedKey === "result" ? (
+                  <>
+                    <Check size={13} /> コピー完了！
+                  </>
+                ) : (
+                  <>
+                    <Share2 size={13} /> 結果をシェアして挑戦状を送る
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPhase("lobby")}
+              className="text-xs font-bold px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5"
+            >
+              <RotateCcw size={13} />
+              模試トップへ
+            </button>
+          </div>
         </header>
 
         {/* Official-Style Score Card */}
@@ -616,7 +959,11 @@ export default function MockTestPage() {
           <div className="flex items-center justify-between flex-wrap gap-3 border-b border-slate-800 pb-4">
             <div>
               <div className="text-xs font-bold text-indigo-300">
-                STEP STUDY 5教科 実力模試 成績表
+                {latestResult.mode === "unified_weekly"
+                  ? `${weekInfo.labelJa} 成績表`
+                  : latestResult.mode === "friend_code"
+                  ? `友達対戦ルーム「${latestResult.roomCode}」成績表`
+                  : "STEP STUDY 5教科 実力模試 成績表"}
               </div>
               <h1 className="text-xl sm:text-2xl font-black text-white mt-0.5">
                 {userData?.handleName || "受験者"} さんの診断結果
@@ -672,7 +1019,6 @@ export default function MockTestPage() {
                 </div>
               </div>
 
-              {/* Per-subject bars */}
               <div className="space-y-2 pt-1">
                 {MOCK_SUBJECTS.map((s) => {
                   const sc = latestResult.subjectScores[s.id] ?? 0;
@@ -697,7 +1043,6 @@ export default function MockTestPage() {
               </div>
             </div>
 
-            {/* 5-subject Radar Chart */}
             <div className="bg-slate-950/60 border border-slate-800 rounded-3xl p-4">
               <div className="text-center text-xs font-bold text-slate-400 mb-1">
                 5教科バランス・レーダーチャート
@@ -706,7 +1051,6 @@ export default function MockTestPage() {
             </div>
           </div>
 
-          {/* Weakest Subject Quick Action */}
           <div className="bg-slate-950/80 border border-amber-500/40 rounded-2xl p-4 flex items-center justify-between flex-wrap gap-3">
             <div>
               <div className="text-xs font-bold text-amber-300">
@@ -726,6 +1070,25 @@ export default function MockTestPage() {
             </a>
           </div>
         </motion.section>
+
+        {/* Live Leaderboard right on the Report! */}
+        {latestResult.boardId && (
+          <MockLeaderboard
+            titleJa={
+              latestResult.mode === "unified_weekly"
+                ? `${weekInfo.labelJa} ランキング`
+                : `友達対戦ルーム「${latestResult.roomCode}」ランキング`
+            }
+            subtitleJa="ハンドルネームで自動反映（同点の場合は所要時間が短い方が上位）"
+            entries={leaderboard}
+            currentUid={user?.uid}
+            loading={lbLoading}
+            error={lbError}
+            isLoggedIn={!!user}
+            onLogin={login}
+            onRefresh={() => refreshLeaderboard(latestResult.boardId ?? null)}
+          />
+        )}
 
         {/* Detailed Question-by-Question Review */}
         <section className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4">
@@ -853,5 +1216,19 @@ export default function MockTestPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function MockTestPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0B1120] text-slate-400 flex items-center justify-center">
+          Loading...
+        </div>
+      }
+    >
+      <MockTestPageInner />
+    </Suspense>
   );
 }

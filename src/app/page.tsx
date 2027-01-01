@@ -298,10 +298,10 @@ export default function PortalHomePage() {
                 </span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black text-white">
-                5教科 実力模試にチャレンジ！
+                5教科 統一模試 ＆ 友達対戦（300点満点）
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                英語・数学・国語・理科・社会をまとめて受験！実力ミニ模試（30問）と本格模試（60問）から選んで、得意教科と苦手教科を一発診断できます。
+                「今週の統一模試」や「友達対戦コード」でみんな同じ問題に挑戦＆ハンドルネームでランキング勝負！ミニ模試（30問）と本格模試（60問）から選べます。
               </p>
             </div>
             <div className="flex items-center gap-3 ml-auto">

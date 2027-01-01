@@ -1,11 +1,24 @@
 import rawBank from "@/data/mockExamBank.json";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { generateMockMathQuestion } from "./mockMathGen";
+import {
+  createSeededRng,
+  getCurrentWeekInfo,
+  normalizeRoomCode,
+} from "./seededRng";
 
 export type MockSubjectId = "english" | "sugaku" | "kokugo" | "rika" | "syakai";
 export type MockGradeLevel = "all" | "elem" | "jh1" | "jh2" | "jh3";
 export type MockFormatId = "mini300" | "full300";
+export type MockExamMode = "unified_weekly" | "friend_code" | "random";
 
 export interface MockQuestion {
   id: string;
@@ -127,16 +140,18 @@ interface RawBankItem {
 
 const BANK = rawBank as Record<Exclude<MockSubjectId, "sugaku">, RawBankItem[]>;
 
-function shuffle<T>(arr: T[]): T[] {
+function shuffleWith<T>(arr: T[], rng: () => number): T[] {
   const c = [...arr];
   for (let i = c.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [c[i], c[j]] = [c[j], c[i]];
   }
   return c;
 }
 
-function allowedGradesFor(level: MockGradeLevel): Array<"elem" | "jh1" | "jh2" | "jh3"> {
+function allowedGradesFor(
+  level: MockGradeLevel
+): Array<"elem" | "jh1" | "jh2" | "jh3"> {
   if (level === "elem") return ["elem"];
   if (level === "jh1") return ["elem", "jh1"];
   if (level === "jh2") return ["jh1", "jh2"];
@@ -144,19 +159,40 @@ function allowedGradesFor(level: MockGradeLevel): Array<"elem" | "jh1" | "jh2" |
   return ["elem", "jh1", "jh2", "jh3"];
 }
 
+export function buildLeaderboardBoardId(
+  mode: MockExamMode,
+  gradeLevel: MockGradeLevel,
+  formatId: MockFormatId,
+  rawRoomCode?: string
+): string | null {
+  if (mode === "unified_weekly") {
+    const { weekKey } = getCurrentWeekInfo();
+    return `weekly_${weekKey}_${gradeLevel}_${formatId}`;
+  }
+  if (mode === "friend_code") {
+    const code = normalizeRoomCode(rawRoomCode || "");
+    if (!code) return null;
+    return `room_${code}_${gradeLevel}_${formatId}`;
+  }
+  return null;
+}
+
 export function generateMockExam(
   gradeLevel: MockGradeLevel,
-  formatId: MockFormatId
+  formatId: MockFormatId,
+  seedKey?: string | null
 ): MockQuestion[] {
-  const fmt = MOCK_FORMAT_OPTIONS.find((f) => f.id === formatId) ?? MOCK_FORMAT_OPTIONS[0];
+  const fmt =
+    MOCK_FORMAT_OPTIONS.find((f) => f.id === formatId) ?? MOCK_FORMAT_OPTIONS[0];
   const grades = allowedGradesFor(gradeLevel);
+  const rng = seedKey ? createSeededRng(`step-study-v1:${seedKey}`) : Math.random;
   const questions: MockQuestion[] = [];
 
   for (const subj of MOCK_SUBJECTS) {
     if (subj.id === "sugaku") {
       for (let i = 0; i < fmt.perSubject; i++) {
         const g = grades[i % grades.length];
-        const m = generateMockMathQuestion(g, i);
+        const m = generateMockMathQuestion(g, i, rng);
         questions.push({
           id: m.id,
           subject: "sugaku",
@@ -164,7 +200,7 @@ export function generateMockExam(
           tag: m.tag,
           promptJa: m.promptJa,
           context: m.context,
-          choices: shuffle([m.answer, ...m.distractors]),
+          choices: shuffleWith([m.answer, ...m.distractors], rng),
           answer: m.answer,
           explanationJa: m.explanationJa,
           points: fmt.pointsPerQ,
@@ -176,7 +212,7 @@ export function generateMockExam(
     const allPool = BANK[subj.id];
     const preferred = allPool.filter((q) => grades.includes(q.grade));
     const source = preferred.length >= fmt.perSubject ? preferred : allPool;
-    const picked = shuffle(source).slice(0, fmt.perSubject);
+    const picked = shuffleWith(source, rng).slice(0, fmt.perSubject);
     for (const item of picked) {
       questions.push({
         id: item.id,
@@ -185,7 +221,7 @@ export function generateMockExam(
         tag: item.tag,
         promptJa: item.promptJa,
         context: item.context,
-        choices: shuffle([item.answer, ...item.distractors]),
+        choices: shuffleWith([item.answer, ...item.distractors], rng),
         answer: item.answer,
         explanationJa: item.explanationJa,
         points: fmt.pointsPerQ,
@@ -199,22 +235,42 @@ export function generateMockExam(
 export interface MockExamRecord {
   id: string;
   dateIso: string;
+  mode: MockExamMode;
+  boardId?: string | null;
+  roomCode?: string;
   gradeLevel: MockGradeLevel;
   formatId: MockFormatId;
   totalScore: number; // out of 300
   maxScore: number; // 300
   subjectScores: Record<MockSubjectId, number>; // each out of 60
   rank: "S" | "A" | "B" | "C" | "D";
-  deviationScore: number; // 推定偏差値
+  deviationScore: number;
   elapsedSeconds: number;
+}
+
+export interface LeaderboardEntry {
+  uid: string;
+  handleName: string;
+  avatarEmoji: string;
+  totalScore: number;
+  subjectScores: Record<MockSubjectId, number>;
+  rank: "S" | "A" | "B" | "C" | "D";
+  deviationScore: number;
+  elapsedSeconds: number;
+  attempts: number;
 }
 
 export function evaluateMockExam(
   questions: MockQuestion[],
   answers: Record<string, string>,
-  gradeLevel: MockGradeLevel,
-  formatId: MockFormatId,
-  elapsedSeconds: number
+  opts: {
+    mode: MockExamMode;
+    boardId: string | null;
+    roomCode?: string;
+    gradeLevel: MockGradeLevel;
+    formatId: MockFormatId;
+    elapsedSeconds: number;
+  }
 ): MockExamRecord {
   const subjectScores: Record<MockSubjectId, number> = {
     english: 0,
@@ -243,7 +299,6 @@ export function evaluateMockExam(
       ? "C"
       : "D";
 
-  // Estimated deviation score assuming mean 175 / SD 52 -> clamped 30..75
   const deviationScore = Math.max(
     30,
     Math.min(75, Math.round(50 + ((totalScore - 175) / 52) * 10))
@@ -252,14 +307,17 @@ export function evaluateMockExam(
   return {
     id: `mock_${Date.now()}`,
     dateIso: new Date().toISOString(),
-    gradeLevel,
-    formatId,
+    mode: opts.mode,
+    boardId: opts.boardId,
+    roomCode: opts.roomCode,
+    gradeLevel: opts.gradeLevel,
+    formatId: opts.formatId,
     totalScore,
     maxScore: 300,
     subjectScores,
     rank,
     deviationScore,
-    elapsedSeconds,
+    elapsedSeconds: opts.elapsedSeconds,
   };
 }
 
@@ -277,7 +335,9 @@ export function loadLocalMockHistory(): MockExamRecord[] {
   }
 }
 
-export async function loadMockHistory(uid?: string | null): Promise<MockExamRecord[]> {
+export async function loadMockHistory(
+  uid?: string | null
+): Promise<MockExamRecord[]> {
   const local = loadLocalMockHistory();
   if (!uid) return local;
   try {
@@ -288,7 +348,6 @@ export async function loadMockHistory(uid?: string | null): Promise<MockExamReco
       const cloud = Array.isArray(data.records)
         ? (data.records as MockExamRecord[])
         : [];
-      // Merge unique by id, newest first
       const map = new Map<string, MockExamRecord>();
       for (const r of [...cloud, ...local]) map.set(r.id, r);
       const merged = Array.from(map.values())
@@ -336,4 +395,112 @@ export async function saveMockRecord(
     }
   }
   return next;
+}
+
+export async function submitLeaderboardEntry(
+  boardId: string,
+  uid: string,
+  handleName: string,
+  avatarEmoji: string,
+  record: MockExamRecord
+): Promise<{ saved: boolean; error?: string }> {
+  try {
+    const safeName = (handleName || "プレイヤー")
+      .replace(/[\x00-\x1F\x7F]/g, "")
+      .trim()
+      .slice(0, 16) || "プレイヤー";
+    const safeEmoji = (avatarEmoji || "🎓").trim().slice(0, 4);
+
+    const entryRef = doc(db, "mock_leaderboards", boardId, "entries", uid);
+    const existingSnap = await getDoc(entryRef);
+    const existing = existingSnap.exists()
+      ? (existingSnap.data() as Partial<LeaderboardEntry>)
+      : null;
+
+    const attempts = (existing?.attempts ?? 0) + 1;
+    const shouldReplaceScore =
+      !existing ||
+      record.totalScore > (existing.totalScore ?? -1) ||
+      (record.totalScore === existing.totalScore &&
+        record.elapsedSeconds < (existing.elapsedSeconds ?? Infinity));
+
+    const payload = shouldReplaceScore
+      ? {
+          uid,
+          handleName: safeName,
+          avatarEmoji: safeEmoji,
+          totalScore: Math.round(record.totalScore),
+          subjectScores: record.subjectScores,
+          rank: record.rank,
+          deviationScore: record.deviationScore,
+          elapsedSeconds: record.elapsedSeconds,
+          attempts,
+          updatedAt: serverTimestamp(),
+        }
+      : {
+          uid,
+          handleName: safeName,
+          avatarEmoji: safeEmoji,
+          totalScore: existing.totalScore ?? Math.round(record.totalScore),
+          subjectScores: existing.subjectScores ?? record.subjectScores,
+          rank: existing.rank ?? record.rank,
+          deviationScore: existing.deviationScore ?? record.deviationScore,
+          elapsedSeconds: existing.elapsedSeconds ?? record.elapsedSeconds,
+          attempts,
+          updatedAt: serverTimestamp(),
+        };
+
+    await setDoc(entryRef, payload);
+    return { saved: true };
+  } catch (e: unknown) {
+    console.error("Leaderboard submit error:", e);
+    return {
+      saved: false,
+      error: e instanceof Error ? e.message : "ランキング登録に失敗しました",
+    };
+  }
+}
+
+export async function fetchLeaderboard(
+  boardId: string
+): Promise<{ entries: LeaderboardEntry[]; error?: string }> {
+  try {
+    const colRef = collection(db, "mock_leaderboards", boardId, "entries");
+    const snap = await getDocs(colRef);
+    const entries: LeaderboardEntry[] = [];
+    snap.forEach((d) => {
+      const data = d.data();
+      entries.push({
+        uid: (data.uid as string) || d.id,
+        handleName: (data.handleName as string) || "プレイヤー",
+        avatarEmoji: (data.avatarEmoji as string) || "🎓",
+        totalScore: typeof data.totalScore === "number" ? data.totalScore : 0,
+        subjectScores: (data.subjectScores as Record<MockSubjectId, number>) ?? {
+          english: 0,
+          sugaku: 0,
+          kokugo: 0,
+          rika: 0,
+          syakai: 0,
+        },
+        rank: (data.rank as LeaderboardEntry["rank"]) || "C",
+        deviationScore:
+          typeof data.deviationScore === "number" ? data.deviationScore : 50,
+        elapsedSeconds:
+          typeof data.elapsedSeconds === "number" ? data.elapsedSeconds : 0,
+        attempts: typeof data.attempts === "number" ? data.attempts : 1,
+      });
+    });
+
+    entries.sort((a, b) => {
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      return a.elapsedSeconds - b.elapsedSeconds;
+    });
+    return { entries };
+  } catch (e: unknown) {
+    console.error("Leaderboard fetch error:", e);
+    return {
+      entries: [],
+      error: "ランキングの読み込みにはログインが必要です。",
+    };
+  }
 }
