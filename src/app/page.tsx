@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   GraduationCap,
@@ -23,12 +23,18 @@ import {
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import HandleNameModal from "@/components/HandleNameModal";
+import { loadRevengeBox } from "@/lib/revengeBox";
 
 export default function PortalHomePage() {
   const { user, userData, loading, error, login, logout, updateProfile } =
     useAuth();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [dismissedFirstPrompt, setDismissedFirstPrompt] = useState(false);
+  const [revengeCount, setRevengeCount] = useState<number>(0);
+
+  useEffect(() => {
+    void loadRevengeBox(user?.uid).then((list) => setRevengeCount(list.length));
+  }, [user?.uid]);
 
   const combinedCalendar = useMemo(() => {
     const set = new Set<string>();
@@ -294,14 +300,14 @@ export default function PortalHomePage() {
                   5教科 300点満点
                 </span>
                 <span className="text-xs font-bold text-amber-200">
-                  各教科60点 × 5教科 ・ レーダーチャート＆推定偏差値つき
+                  1,070問超＋数学無限生成 ・ レーダーチャート＆推定偏差値つき
                 </span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black text-white">
                 5教科 統一模試 ＆ 友達対戦（300点満点）
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                「今週の統一模試」や「友達対戦コード」でみんな同じ問題に挑戦＆ハンドルネームでランキング勝負！ミニ模試（30問）と本格模試（60問）から選べます。
+                「今週の統一模試」や「友達対戦コード」でみんな同じ問題に挑戦＆ハンドルネームでランキング勝負！公民・世界地理・理科24単元・国語新語彙も反映済みです。
               </p>
             </div>
             <div className="flex items-center gap-3 ml-auto">
@@ -324,6 +330,53 @@ export default function PortalHomePage() {
                 <ChevronRight
                   size={18}
                   className="group-hover:translate-x-1 transition-transform"
+                />
+              </div>
+            </div>
+          </div>
+        </Link>
+
+        {/* Cross-Subject Revenge Box Banner */}
+        <Link
+          href="/revenge"
+          className="block bg-gradient-to-r from-rose-950/80 via-slate-900 to-orange-950/50 hover:from-rose-900/80 border border-rose-500/50 rounded-3xl p-4 sm:p-5 shadow-xl transition group"
+        >
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 shrink-0">
+                <Flame size={22} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-base sm:text-lg text-white">
+                    全教科 苦手問題リベンジBOX
+                  </span>
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">
+                    NEW
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  各教科や統一模試で間違えた問題を自動ストック！正解して撃破すれば弱点だけを最速で克服できます。
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 ml-auto">
+              <div className="bg-slate-950/80 border border-rose-500/40 rounded-xl px-3 py-1.5 text-center">
+                <div className="text-[10px] text-slate-400 font-bold">
+                  ストック中
+                </div>
+                <div className="font-mono font-black text-base text-rose-300 leading-none mt-0.5">
+                  {revengeCount}
+                  <span className="text-[11px] font-normal text-slate-400 ml-0.5">
+                    問
+                  </span>
+                </div>
+              </div>
+              <div className="px-3.5 py-2.5 rounded-xl bg-rose-500 group-hover:bg-rose-400 text-white font-black text-xs flex items-center gap-1 transition">
+                <span>リベンジする</span>
+                <ChevronRight
+                  size={15}
+                  className="group-hover:translate-x-0.5 transition-transform"
                 />
               </div>
             </div>
@@ -401,12 +454,12 @@ export default function PortalHomePage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                     <Compass size={13} />
-                    社会（地理・歴史） / /syakai
+                    社会（地理・歴史・公民） / /syakai
                   </span>
                   {userData?.socialStats && (
                     <span className="text-xs font-black text-emerald-300 font-mono">
                       Lv.{userData.socialStats.level} ・{" "}
-                      {userData.socialStats.completedScenesCount}/26シーン
+                      {userData.socialStats.completedScenesCount}/40シーン
                     </span>
                   )}
                 </div>
@@ -416,29 +469,35 @@ export default function PortalHomePage() {
                     Step Syakai
                   </h3>
                   <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                    日本地理12シーン＋日本史14シーン（全208用語）を「原因→できごと→結果」の因果ストーリーで暗記。歴史タイムライン道場12ステージで時代の流れも完全攻略！
+                    日本地理＋世界地理＋日本史＋公民の全40シーン（320用語）を因果ストーリーで暗記！SVG雨温図＆時差計算ドリル、日本47都道府県＆世界の白地図タップ道場、歴史年表道場までフル装備！
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <a
-                    href="/syakai/study?subject=geography"
-                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 transition"
+                    href="/syakai/study?subject=civics"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/40 transition"
                   >
-                    🗺️ 日本地理（12シーン）
+                    ⚖️ 公民（8シーン）
                   </a>
                   <a
-                    href="/syakai/study?subject=history"
-                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition"
+                    href="/syakai/world"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/30 transition"
                   >
-                    🏯 日本史（14シーン）
+                    🌍 雨温図＆時差ドリル
+                  </a>
+                  <a
+                    href="/syakai/map"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 transition"
+                  >
+                    🗾 白地図タップ道場
                   </a>
                   <a
                     href="/syakai/timeline"
-                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 flex items-center gap-1 transition"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 flex items-center gap-1 transition"
                   >
                     <History size={12} />
-                    タイムライン道場
+                    歴史年表道場
                   </a>
                 </div>
               </div>
@@ -476,16 +535,28 @@ export default function PortalHomePage() {
                     Step Sugaku
                   </h3>
                   <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                    小学生の算数〜中学3年の数学まで全16単元をランダム数値で無限生成！数直線・天秤・グラフの図解＆途中式ステップ演習、60秒計算スピード道場で実戦力を強化します。
+                    全16単元の無限生成ドリルに加え、文章題・立式だけ特訓道場、図形の合同・相似証明パズル、触って動かす関数グラフ実験室、苦手単元リベンジ＆60秒スピード道場まで完備！
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <a
-                    href="/sugaku/drill"
+                    href="/sugaku/word-problems"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-fuchsia-500/20 hover:bg-fuchsia-500/35 text-fuchsia-200 border border-fuchsia-400/40 transition"
+                  >
+                    ✍️ 文章題・立式特訓
+                  </a>
+                  <a
+                    href="/sugaku/proof"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/30 transition"
+                  >
+                    📐 図形の証明パズル
+                  </a>
+                  <a
+                    href="/sugaku/graph"
                     className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-violet-500/15 hover:bg-violet-500/30 text-violet-300 border border-violet-400/30 transition"
                   >
-                    📐 図解＆ステップ演習
+                    📈 関数グラフ道場
                   </a>
                   <a
                     href="/sugaku/speed"
@@ -519,7 +590,7 @@ export default function PortalHomePage() {
                   {userData?.kokugoStats && (
                     <span className="text-xs font-black text-rose-300 font-mono">
                       Lv.{userData.kokugoStats.level} ・{" "}
-                      {userData.kokugoStats.completedCount}語定着
+                      {userData.kokugoStats.completedCount}/312語定着
                     </span>
                   )}
                 </div>
@@ -529,22 +600,34 @@ export default function PortalHomePage() {
                     Step Kokugo
                   </h3>
                   <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                    難読漢字・同音異義語・慣用句・四字熟語・故事成語・古文単語を例文穴埋め＆使い分け対比で暗記。接続詞・敬語・表現技法の「読解の武器道場」も収録！
+                    難読漢字・使い分け・慣用句・四字熟語・故事成語・古文単語312語に加え、現代文＆古文ミニ長文＋漢文返り点パズル、漢字パーツ＆手書き練習、文節タップ文法道場まで総収録！
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <a
-                    href="/kokugo/study"
-                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/30 transition"
+                    href="/kokugo/reading"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/40 transition"
                   >
-                    📖 漢字・語彙・古文ラボ
+                    📜 ミニ長文・古文・漢文
                   </a>
                   <a
-                    href="/kokugo/dokkai"
+                    href="/kokugo/kanji-write"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 transition"
+                  >
+                    🖌️ 漢字パーツ＆手書き
+                  </a>
+                  <a
+                    href="/kokugo/grammar"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 transition"
+                  >
+                    ✂️ 文節タップ文法
+                  </a>
+                  <a
+                    href="/kokugo/study"
                     className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition"
                   >
-                    💬 読解の武器道場
+                    📖 語彙312語ラボ
                   </a>
                 </div>
               </div>
@@ -572,7 +655,7 @@ export default function PortalHomePage() {
                   {userData?.rikaStats && (
                     <span className="text-xs font-black text-cyan-300 font-mono">
                       Lv.{userData.rikaStats.level} ・{" "}
-                      {userData.rikaStats.completedCount}/12単元完了
+                      {userData.rikaStats.completedCount}/24単元完了
                     </span>
                   )}
                 </div>
@@ -582,16 +665,28 @@ export default function PortalHomePage() {
                     Step Rika
                   </h3>
                   <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                    生物・化学・物理・地学の全12単元を図解SVGと「実験→結果→なぜ？」の3ステップで理解！中学必須の化学式20選とランダム数値の理科計算公式（オームの法則・密度・圧力・仕事・地震波）道場つき！
+                    生物・化学・物理・地学の全24単元（204問）を図解SVGで攻略！凸レンズ・回路・飽和水蒸気量・気体判別を触って試せる「バーチャル実験室」と、原子粒モデルで解く「化学反応式バランスパズル」も新搭載！
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <a
+                    href="/rika/lab"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 transition"
+                  >
+                    🧪 バーチャル実験室（4種）
+                  </a>
+                  <a
+                    href="/rika/puzzle"
+                    className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-violet-500/20 hover:bg-violet-500/35 text-violet-200 border border-violet-400/40 transition"
+                  >
+                    ⚛️ 化学反応式パズル（16問）
+                  </a>
+                  <a
                     href="/rika/study"
                     className="text-[11px] font-bold px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/30 transition"
                   >
-                    🔬 4分野図解ラボ（12単元）
+                    🔬 4分野図解ラボ（24単元）
                   </a>
                   <a
                     href="/rika/formula"

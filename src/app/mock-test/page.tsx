@@ -49,8 +49,10 @@ import {
   getCurrentWeekInfo,
   normalizeRoomCode,
 } from "@/lib/seededRng";
+import Link from "next/link";
 import FiveSubjectRadar from "@/components/FiveSubjectRadar";
 import MockLeaderboard from "@/components/MockLeaderboard";
+import { recordWrongBatchToRevengeBox } from "@/lib/revengeBox";
 
 type Phase = "lobby" | "exam" | "report";
 
@@ -244,6 +246,27 @@ function MockTestPageInner() {
 
     const updated = await saveMockRecord(record, user?.uid);
     setHistory(updated);
+
+    // Auto-stock wrong questions into cross-subject Revenge Box
+    const wrongForRevenge = questions
+      .filter((q) => (answers[q.id] ?? "") !== q.answer)
+      .map((q) => {
+        const subjMeta = MOCK_SUBJECTS.find((s) => s.id === q.subject);
+        return {
+          id: `mock:${q.id}`,
+          subject: q.subject,
+          tag: q.tag,
+          promptJa: q.promptJa,
+          context: q.context || undefined,
+          choices: q.choices,
+          answer: q.answer,
+          explanationJa: q.explanationJa,
+          sourceHref: subjMeta?.practiceHref,
+        };
+      });
+    if (wrongForRevenge.length > 0) {
+      await recordWrongBatchToRevengeBox(wrongForRevenge, user?.uid);
+    }
 
     if (boardId && user) {
       await submitLeaderboardEntry(
@@ -1061,13 +1084,21 @@ function MockTestPageInner() {
                 苦手単元をピンポイントで復習すれば、次回の模試で一気に点数が伸びます！
               </div>
             </div>
-            <a
-              href={weakestSubj.practiceHref}
-              className="px-4 py-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 transition"
-            >
-              <span>{weakestSubj.nameJa}を今すぐ特訓</span>
-              <ArrowUpRight size={14} />
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/revenge"
+                className="px-4 py-2.5 rounded-full bg-rose-500 hover:bg-rose-400 text-white font-black text-xs flex items-center gap-1 transition"
+              >
+                <span>🔥 間違えた問題をリベンジBOXへ</span>
+              </Link>
+              <a
+                href={weakestSubj.practiceHref}
+                className="px-4 py-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 transition"
+              >
+                <span>{weakestSubj.nameJa}を今すぐ特訓</span>
+                <ArrowUpRight size={14} />
+              </a>
+            </div>
           </div>
         </motion.section>
 
