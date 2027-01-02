@@ -25,6 +25,91 @@ const LOCAL_KEY = "step_revenge_box_v1";
 const CLEARED_KEY = "step_revenge_cleared_v1";
 const MAX_ITEMS = 120;
 
+function normalizeRawRevengeItem(raw: unknown): RevengeItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const id = typeof r.id === "string" && r.id.trim() ? r.id : null;
+  const subjectRaw = typeof r.subject === "string" ? r.subject : null;
+  const validSubjects: MockSubjectId[] = [
+    "english",
+    "sugaku",
+    "kokugo",
+    "rika",
+    "syakai",
+  ];
+  const subject = validSubjects.includes(subjectRaw as MockSubjectId)
+    ? (subjectRaw as MockSubjectId)
+    : null;
+
+  const promptJa =
+    (typeof r.promptJa === "string" && r.promptJa.trim()) ||
+    (typeof r.prompt === "string" && r.prompt.trim()) ||
+    (typeof r.question === "string" && r.question.trim()) ||
+    null;
+
+  const answer =
+    (typeof r.answer === "string" && r.answer.trim()) ||
+    (typeof r.correctAnswer === "string" && r.correctAnswer.trim()) ||
+    null;
+
+  if (!id || !subject || !promptJa || !answer) return null;
+
+  const tag =
+    (typeof r.tag === "string" && r.tag.trim()) ||
+    (typeof r.category === "string" && r.category.trim()) ||
+    (typeof r.unitLabel === "string" && r.unitLabel.trim()) ||
+    "復習";
+
+  const explanationJa =
+    (typeof r.explanationJa === "string" && r.explanationJa) ||
+    (typeof r.explanation === "string" && r.explanation) ||
+    "";
+
+  const context =
+    typeof r.context === "string" && r.context.trim() ? r.context : undefined;
+
+  const rawChoices = Array.isArray(r.choices)
+    ? r.choices.filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+    : [];
+  // Ensure answer is present if choices exist
+  const choices =
+    rawChoices.length >= 2
+      ? rawChoices.includes(answer)
+        ? rawChoices
+        : [answer, ...rawChoices.slice(0, 3)]
+      : [];
+
+  const lastWrongAt =
+    (typeof r.lastWrongAt === "string" && r.lastWrongAt) ||
+    (typeof r.updatedAt === "string" && r.updatedAt) ||
+    (typeof r.recordedAt === "string" && r.recordedAt) ||
+    new Date().toISOString();
+
+  const sourceHref =
+    (typeof r.sourceHref === "string" && r.sourceHref) ||
+    (typeof r.href === "string" && r.href) ||
+    undefined;
+
+  const wrongCount =
+    typeof r.wrongCount === "number" && r.wrongCount >= 1
+      ? Math.round(r.wrongCount)
+      : 1;
+
+  return {
+    id,
+    subject,
+    tag,
+    promptJa,
+    context,
+    choices,
+    answer,
+    explanationJa,
+    wrongCount,
+    lastWrongAt,
+    sourceHref,
+  };
+}
+
 export function readLocalRevengeItems(): RevengeItem[] {
   if (typeof window === "undefined") return [];
   try {
@@ -32,15 +117,9 @@ export function readLocalRevengeItems(): RevengeItem[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is RevengeItem =>
-        Boolean(item) &&
-        typeof item.id === "string" &&
-        typeof item.promptJa === "string" &&
-        typeof item.answer === "string" &&
-        Array.isArray(item.choices) &&
-        item.choices.length >= 2
-    );
+    return parsed
+      .map(normalizeRawRevengeItem)
+      .filter((item): item is RevengeItem => item !== null);
   } catch {
     return [];
   }

@@ -389,42 +389,71 @@ export default function RevengeBoxPage() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {currentChoices.map((choice) => {
-                const isPicked = selected === choice;
-                const isCorrectChoice = choice === currentQuestion.answer;
-                let style =
-                  "bg-slate-950/80 hover:bg-slate-800 border-slate-700 text-slate-100";
-                if (selected !== null) {
-                  if (isCorrectChoice) {
-                    style =
-                      "bg-emerald-500/20 border-emerald-400 text-emerald-200";
-                  } else if (isPicked) {
-                    style = "bg-rose-500/20 border-rose-400 text-rose-200";
-                  } else {
-                    style =
-                      "bg-slate-950/40 border-slate-800 text-slate-500 opacity-60";
+            {currentChoices.length >= 2 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {currentChoices.map((choice) => {
+                  const isPicked = selected === choice;
+                  const isCorrectChoice = choice === currentQuestion.answer;
+                  let style =
+                    "bg-slate-950/80 hover:bg-slate-800 border-slate-700 text-slate-100";
+                  if (selected !== null) {
+                    if (isCorrectChoice) {
+                      style =
+                        "bg-emerald-500/20 border-emerald-400 text-emerald-200";
+                    } else if (isPicked) {
+                      style = "bg-rose-500/20 border-rose-400 text-rose-200";
+                    } else {
+                      style =
+                        "bg-slate-950/40 border-slate-800 text-slate-500 opacity-60";
+                    }
                   }
-                }
-                return (
-                  <button
-                    key={choice}
-                    type="button"
-                    disabled={selected !== null}
-                    onClick={() => handleSelect(choice)}
-                    className={`p-4 rounded-2xl border-2 text-left font-bold text-sm transition flex items-center justify-between gap-2 ${style}`}
-                  >
-                    <span>{choice}</span>
-                    {selected !== null && isCorrectChoice && (
-                      <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
-                    )}
-                    {selected !== null && isPicked && !isCorrectChoice && (
-                      <XCircle size={18} className="text-rose-400 shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                  return (
+                    <button
+                      key={choice}
+                      type="button"
+                      disabled={selected !== null}
+                      onClick={() => handleSelect(choice)}
+                      className={`p-4 rounded-2xl border-2 text-left font-bold text-sm transition flex items-center justify-between gap-2 ${style}`}
+                    >
+                      <span>{choice}</span>
+                      {selected !== null && isCorrectChoice && (
+                        <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
+                      )}
+                      {selected !== null && isPicked && !isCorrectChoice && (
+                        <XCircle size={18} className="text-rose-400 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              selected === null && (
+                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-3 text-center">
+                  <div className="text-xs text-slate-400 font-bold">
+                    頭の中で答えを思い出してから判定しよう！
+                  </div>
+                  <div className="text-base font-black text-amber-300">
+                    正解：{currentQuestion.answer}
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleSelect(currentQuestion.answer)}
+                      className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition"
+                    >
+                      ✅ 思い出せた！（BOXから撃破）
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelect("__missed__")}
+                      className="px-5 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/40 font-bold text-xs transition"
+                    >
+                      ❌ まだあやふや（BOXに残す）
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
 
             {selected !== null && (
               <div
